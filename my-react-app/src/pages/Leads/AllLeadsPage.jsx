@@ -1,69 +1,107 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
-// Import the new reusable component
-import ActionButtons from '../../components/ActionButtons'; 
-
-const getStatusBadge = (status) => {
-    switch (status) {
-        case 'New': return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">New</span>;
-        case 'Qualified': return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-700">Qualified</span>;
-        default: return <span className="px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-700">{status}</span>;
-    }
-};
-
-const LeadRow = ({ name, status, source, value, assignedTo, id }) => (
-  <tr className="border-b border-gray-100 hover:bg-indigo-50/50 transition duration-150">
-    <td className="p-4"><Link to={`/leads/all/${id}`} className="font-semibold text-slate-800 hover:text-indigo-600">{name}</Link></td>
-    <td className="p-4 font-sans">{getStatusBadge(status)}</td>
-    <td className="p-4 text-gray-500 font-sans">{source}</td>
-    <td className="p-4 font-bold text-green-700 font-sans">{value}</td>
-    <td className="p-4 text-center text-gray-500">{assignedTo}</td>
-    {/* ACTIONS COLUMN */}
-    <td className="p-4 text-center">
-      <ActionButtons itemId={id} itemName={name} type="Lead" />
-    </td>
-  </tr>
-);
+import { motion } from 'framer-motion';
+import { Search, Plus } from 'lucide-react';
+import { mockLeads } from '../../services/mockData';
+import ExcelToolbar from '../../components/ExcelToolbar';
+import DataTable from '../../components/DataTable';
+import LeadFormModal from '../../components/LeadFormModal';
 
 const AllLeadsPage = () => {
-    const SUB_TITLE = "All Active Leads";
-    // NOTE: Changed ACTIONS column header from "Actions" to "CRM ACTIONS"
-    const COLUMNS = ["NAME", "STATUS", "SOURCE", "VALUE", "ASSIGNED TO", "CRM ACTIONS"];
-    const TOTAL_COUNT = 3;
-    
-    const [searchTerm, setSearchTerm] = useState('');
-    const leads = [
-        { id: 1, name: 'Acme Corp Renovation', status: 'New', source: 'Website', value: '$150,000', assignedTo: 'User A' },
-        { id: 2, name: 'Residential Client #21', status: 'Qualified', source: 'Referral', value: '$45,000', assignedTo: 'User B' },
-    ];
+  const [searchTerm, setSearchTerm] = useState('');
+  const [leads, setLeads] = useState(mockLeads);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-    return (
-        <div className="bg-white p-6 rounded-xl shadow-xl border border-gray-200">
-            <h2 className="text-xl font-semibold text-slate-800 mb-4 font-sans">{SUB_TITLE}</h2>
-            <p className="text-sm text-gray-500 mb-4">Showing {leads.length} of {TOTAL_COUNT} results</p>
+  const handleImport = (result) => {
+    console.log('Imported data:', result);
+    alert(`Successfully imported ${result.rowCount} leads! (Preview only - data not persisted)`);
+  };
 
-            <div className="flex justify-end mb-4">
-                <div className="relative w-full md:w-1/3">
-                    <input type="text" placeholder="Search leads..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg pr-10 focus:ring-indigo-500 focus:border-indigo-500" />
-                    <Search size={18} className="absolute right-3 top-2.5 text-gray-400" />
-                </div>
-            </div>
+  const filteredLeads = leads.filter(lead =>
+    lead.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    lead.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    lead.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-            <div className="overflow-x-auto">
-                <table className="min-w-full table-fixed text-left divide-y divide-gray-200">
-                    <thead className="bg-gray-50 text-gray-500 uppercase text-xs tracking-wider">
-                        <tr>
-                            {COLUMNS.map((col, index) => (<th key={index} className="py-3 px-4 font-bold whitespace-nowrap" style={{ width: col === 'CRM ACTIONS' ? '120px' : '100px', textAlign: col === 'CRM ACTIONS' ? 'center' : 'left' }}>{col}</th>))}
-                        </tr>
-                    </thead>
-                    <tbody className="text-gray-600 text-sm font-light divide-y divide-gray-100">
-                        {leads.map((lead) => (<LeadRow key={lead.id} {...lead} />))}
-                    </tbody>
-                </table>
-            </div>
+  const columns = [
+    { key: 'inquiry_no', label: 'Inquiry No' },
+    { key: 'name', label: 'Name' },
+    { key: 'company', label: 'Company' },
+    { key: 'contact_no', label: 'Contact' },
+    { key: 'requirement', label: 'Requirement' },
+    { key: 'location', label: 'Location' },
+    { key: 'budget', label: 'Budget' },
+    { key: 'status', label: 'Status' }
+  ];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-6"
+    >
+      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 p-6 rounded-xl border border-indigo-200">
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-800 mb-2">All Leads</h2>
+            <p className="text-sm text-gray-600">Manage and track all your business leads</p>
+          </div>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center bg-indigo-600 text-white font-bold py-2.5 px-5 rounded-lg shadow-lg hover:bg-indigo-700 transition-all duration-200"
+          >
+            <Plus size={18} className="mr-2" />
+            Add Lead
+          </button>
         </div>
-    );
+
+        <ExcelToolbar
+          schemaKey="leads"
+          data={filteredLeads}
+          onImport={handleImport}
+          entityName="Leads"
+        />
+      </div>
+
+      <div className="flex items-center gap-4 bg-white p-4 rounded-xl border border-gray-200">
+        <div className="relative flex-1">
+          <Search size={18} className="absolute left-3 top-3 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search leads by name, company, or email..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+        <div className="text-sm text-gray-600 font-medium whitespace-nowrap">
+          {filteredLeads.length} of {leads.length} leads
+        </div>
+      </div>
+
+      <DataTable
+        data={filteredLeads}
+        columns={columns}
+        onView={(row) => alert(`Viewing lead: ${row.name}`)}
+        onEdit={(row) => alert(`Editing lead: ${row.name}`)}
+        onDelete={(row) => {
+          if (confirm(`Delete lead: ${row.name}?`)) {
+            setLeads(leads.filter(l => l.id !== row.id));
+          }
+        }}
+      />
+
+      {isModalOpen && (
+        <LeadFormModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={(data) => {
+            console.log('New lead:', data);
+            setIsModalOpen(false);
+          }}
+        />
+      )}
+    </motion.div>
+  );
 };
 
 export default AllLeadsPage;

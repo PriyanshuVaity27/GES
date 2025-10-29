@@ -1,74 +1,86 @@
 import React, { useState } from 'react';
-import { Search, Edit, Trash2, Info } from 'lucide-react';
-
-// --- Reusable Action Component ---
-const ContactActions = ({ contactId, contactName, type }) => {
-    const handleUpdate = () => { alert(`Editing ${type} contact: ${contactName}`); };
-    const handleDelete = () => { if (window.confirm(`Are you sure you want to delete ${contactName}?`)) { console.log(`Deleting ${type} ID: ${contactId}`); } };
-    const handleMoreInfo = () => { alert(`Showing detailed info for ${contactName}`); };
-
-    return (
-        <div className="flex space-x-2 justify-center">
-            <button onClick={handleUpdate} className="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-100 transition duration-150" title="Edit"><Edit size={18} /></button>
-            <button onClick={handleMoreInfo} className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 transition duration-150" title="More Info"><Info size={18} /></button>
-            <button onClick={handleDelete} className="p-1.5 rounded-md text-red-600 hover:bg-red-100 transition duration-150" title="Delete"><Trash2 size={18} /></button>
-        </div>
-    );
-};
+import { motion } from 'framer-motion';
+import { Search } from 'lucide-react';
+import { mockContacts } from '../../services/mockData';
+import ExcelToolbar from '../../components/ExcelToolbar';
+import DataTable from '../../components/DataTable';
 
 const ClientContactsPage = () => {
-    const SUB_TITLE = "Client Contacts";
-    // ADDED "ACTIONS"
-    const COLUMNS = ["COMPANY NAME", "INDUSTRY", "CONTACT NAME", "DESIGNATION", "CONTACT NO.", "EMAIL ID", "CITY", "DEPARTMENT", "LOCATION", "ACTIONS"];
-    const TOTAL_COUNT = 2; // Placeholder for data
-    
-    const [searchTerm, setSearchTerm] = useState('');
-    const clientContacts = [
-        { id: 1, name: 'Acme Corp', industry: 'Commercial', contactName: 'Alice Johnson' },
-        { id: 2, name: 'City Development', industry: 'Government', contactName: 'Bob Williams' },
-    ];
+  const [searchTerm, setSearchTerm] = useState('');
+  const [contacts, setContacts] = useState(mockContacts.client);
 
-    return (
-        <div className="bg-white p-6 rounded-xl shadow-xl border border-gray-200">
-            <h2 className="text-xl font-semibold text-slate-800 mb-4 font-sans">{SUB_TITLE}</h2>
-            <p className="text-sm text-gray-500 mb-4">Showing {clientContacts.length} of {TOTAL_COUNT} results</p>
+  const handleImport = (result) => {
+    console.log('Imported client contacts:', result);
+    alert(`Successfully imported ${result.rowCount} client contacts! (Preview only - data not persisted)`);
+  };
 
-            <div className="flex justify-end mb-4">
-                <div className="relative w-full md:w-1/3">
-                    <input type="text" placeholder="Search..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg pr-10 focus:ring-indigo-500 focus:border-indigo-500" />
-                    <Search size={18} className="absolute right-3 top-2.5 text-gray-400" />
-                </div>
-            </div>
+  const filteredContacts = contacts.filter(contact =>
+    contact.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    contact.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    contact.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    contact.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-            <div className="overflow-x-auto">
-                <table className="min-w-full table-fixed text-left divide-y divide-gray-200">
-                    <thead className="bg-gray-50 text-gray-500 uppercase text-xs tracking-wider">
-                        <tr>
-                            {COLUMNS.map((col, index) => (<th key={index} className="py-3 px-4 font-bold whitespace-nowrap" style={{ width: col === 'ACTIONS' ? '120px' : (index === 0 ? '150px' : '100px'), textAlign: col === 'ACTIONS' ? 'center' : 'left' }}>{col}</th>))}
-                        </tr>
-                    </thead>
-                    <tbody className="text-gray-600 text-sm font-light">
-                        {clientContacts.map((contact) => (
-                            <tr key={contact.id} className="hover:bg-gray-50 transition">
-                                <td className="p-4 font-semibold text-slate-800">{contact.name}</td>
-                                <td className="p-4 text-gray-500">{contact.industry}</td>
-                                {/* Placeholder Data for remaining cells */}
-                                <td className="p-4 text-center">{contact.contactName}</td>
-                                <td className="p-4 text-center">N/A</td><td className="p-4 text-center">N/A</td>
-                                <td className="p-4 text-center">N/A</td><td className="p-4 text-center">N/A</td>
-                                <td className="p-4 text-center">N/A</td><td className="p-4 text-center">N/A</td>
+  const columns = [
+    { key: 'first_name', label: 'First Name' },
+    { key: 'last_name', label: 'Last Name' },
+    { key: 'designation', label: 'Designation' },
+    { key: 'company_name', label: 'Company' },
+    { key: 'contact_no', label: 'Contact' },
+    { key: 'email', label: 'Email' },
+    { key: 'city', label: 'City' },
+    { key: 'industry', label: 'Industry' }
+  ];
 
-                                {/* Actions Cell */}
-                                <td className="p-4">
-                                    <ContactActions contactId={contact.id} contactName={contact.name} type="Client" />
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-6"
+    >
+      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-200">
+        <div className="mb-4">
+          <h2 className="text-2xl font-bold text-slate-800 mb-2">Client Contacts</h2>
+          <p className="text-sm text-gray-600">Manage your client contact information</p>
         </div>
-    );
+
+        <ExcelToolbar
+          schemaKey="contacts_client"
+          data={filteredContacts}
+          onImport={handleImport}
+          entityName="Client_Contacts"
+        />
+      </div>
+
+      <div className="flex items-center gap-4 bg-white p-4 rounded-xl border border-gray-200">
+        <div className="relative flex-1">
+          <Search size={18} className="absolute left-3 top-3 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by name, company, or email..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+        <div className="text-sm text-gray-600 font-medium whitespace-nowrap">
+          {filteredContacts.length} of {contacts.length} contacts
+        </div>
+      </div>
+
+      <DataTable
+        data={filteredContacts}
+        columns={columns}
+        onView={(row) => alert(`Viewing contact: ${row.first_name} ${row.last_name}`)}
+        onEdit={(row) => alert(`Editing contact: ${row.first_name} ${row.last_name}`)}
+        onDelete={(row) => {
+          if (confirm(`Delete contact: ${row.first_name} ${row.last_name}?`)) {
+            setContacts(contacts.filter(c => c.id !== row.id));
+          }
+        }}
+      />
+    </motion.div>
+  );
 };
 
 export default ClientContactsPage;

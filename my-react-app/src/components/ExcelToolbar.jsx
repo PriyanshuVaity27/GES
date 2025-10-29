@@ -57,42 +57,26 @@ const ExcelToolbar = ({ schemaKey, data = [], onImport, entityName }) => {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={handleDownloadTemplate}
-          className="flex items-center bg-indigo-600 text-white font-semibold py-2.5 px-4 rounded-lg shadow-md hover:bg-indigo-700 transition-all duration-200 hover:shadow-lg"
-          title="Download Excel template with example data"
-        >
-          <FileSpreadsheet size={18} className="mr-2" />
-          Download Template
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <button onClick={handleDownloadTemplate} className="flex items-center bg-indigo-600 text-white font-semibold py-2 sm:py-2.5 px-3 sm:px-4 rounded-lg shadow-md hover:bg-indigo-700 transition-all hover:shadow-lg text-sm sm:text-base" title="Download Excel template">
+          <FileSpreadsheet size={16} className="mr-1.5 sm:mr-2 sm:w-[18px] sm:h-[18px]" />
+          <span className="hidden sm:inline">Download Template</span>
+          <span className="sm:hidden">Template</span>
         </button>
 
-        <button
-          onClick={handleImportClick}
-          className="flex items-center bg-emerald-600 text-white font-semibold py-2.5 px-4 rounded-lg shadow-md hover:bg-emerald-700 transition-all duration-200 hover:shadow-lg"
-          title="Import data from Excel file"
-        >
-          <Upload size={18} className="mr-2" />
-          Import Excel
+        <button onClick={handleImportClick} className="flex items-center bg-emerald-600 text-white font-semibold py-2 sm:py-2.5 px-3 sm:px-4 rounded-lg shadow-md hover:bg-emerald-700 transition-all hover:shadow-lg text-sm sm:text-base" title="Import data from Excel">
+          <Upload size={16} className="mr-1.5 sm:mr-2 sm:w-[18px] sm:h-[18px]" />
+          <span className="hidden sm:inline">Import Excel</span>
+          <span className="sm:hidden">Import</span>
         </button>
 
-        <button
-          onClick={handleExport}
-          className="flex items-center bg-amber-600 text-white font-semibold py-2.5 px-4 rounded-lg shadow-md hover:bg-amber-700 transition-all duration-200 hover:shadow-lg"
-          title="Export current data to Excel"
-          disabled={!data || data.length === 0}
-        >
-          <Download size={18} className="mr-2" />
-          Export Data
+        <button onClick={handleExport} className="flex items-center bg-amber-600 text-white font-semibold py-2 sm:py-2.5 px-3 sm:px-4 rounded-lg shadow-md hover:bg-amber-700 transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base" title="Export current data" disabled={!data || data.length === 0}>
+          <Download size={16} className="mr-1.5 sm:mr-2 sm:w-[18px] sm:h-[18px]" />
+          <span className="hidden sm:inline">Export Data</span>
+          <span className="sm:hidden">Export</span>
         </button>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".xlsx,.xls"
-          onChange={handleFileChange}
-          className="hidden"
-        />
+        <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFileChange} className="hidden" />
       </div>
 
       {importStatus && (

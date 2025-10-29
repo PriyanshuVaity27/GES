@@ -1,139 +1,57 @@
-import React, { useState, useEffect } from 'react';
-import { X, HardHat, Package, MapPin, DollarSign, User, Phone, FileText } from 'lucide-react'; 
+import React from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Info } from 'lucide-react';
 
-/**
- * A simple helper component to render key-value pairs
- */
-const DetailItem = ({ label, value }) => {
-    // Cleans up camelCase for display (e.g., 'contactNo' becomes 'Contact No')
-    const cleanedLabel = label.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-    return (
-        <div className="py-2 px-3 border-b border-gray-100 last:border-b-0">
-            <dt className="text-sm font-medium text-gray-500">{cleanedLabel}</dt>
-            <dd className="text-md font-semibold text-gray-900">{value}</dd>
-        </div>
-    );
-};
+const MoreInfoModal = ({ isOpen, onClose, data, title }) => {
+  if (!data) return null;
 
-/**
- * The Main Component: MoreInfoModal
- * Displays full details of a list entry (Lead, Land, etc.) in a centered modal popup.
- */
-const MoreInfoModal = ({ isOpen, itemId, itemType, onClose }) => {
-    const [detailData, setDetailData] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-    // --- Helper to get icon and title based on type ---
-    const getEntityInfo = (type) => {
-        switch (type) {
-            case 'Lead': return { title: 'Lead Prospect Details', icon: Phone, color: 'bg-green-600' };
-            case 'Project': return { title: 'Project Details', icon: HardHat, color: 'bg-indigo-600' };
-            case 'Inventory': return { title: 'Inventory Item Details', icon: Package, color: 'bg-red-600' };
-            case 'Land': return { title: 'Land Parcel Details', icon: MapPin, color: 'bg-blue-600' };
-            case 'Developer': return { title: 'Developer Details', icon: Code, color: 'bg-purple-600' };
-            default: return { title: 'Entry Details', icon: User, color: 'bg-gray-600' };
-        }
-    };
-
-    // --- Simulate Data Fetching ---
-    useEffect(() => {
-        if (isOpen && itemId && itemType) {
-            setIsLoading(true);
-            const info = getEntityInfo(itemType);
-            
-            // --- Simulate Fetching Full Entry Data ---
-            setTimeout(() => {
-                setDetailData({
-                    // Placeholder data mimicking a full database record
-                    id: itemId,
-                    entityType: itemType,
-                    name: `Acme Corp ${itemType} #${itemId}`,
-                    grade: 'A+',
-                    status: 'Active',
-                    contactPerson: 'John Smith',
-                    email: 'john.smith@example.com',
-                    value: itemType === 'Project' ? '$5.2 Million' : 'N/A',
-                    city: 'Mumbai',
-                    dateCreated: '2025-09-01',
-                    special_note: `This is a high-value ${itemType} record requiring immediate attention.`,
-                });
-                setIsLoading(false);
-            }, 500);
-        } else if (!isOpen) {
-             setDetailData(null); // Clear data when closed
-        }
-    }, [isOpen, itemId, itemType]);
-
-
-    if (!isOpen) {
-        return null;
-    }
-
-    const { title, icon: Icon, color } = getEntityInfo(itemType);
-    const dataKeys = detailData ? Object.keys(detailData).filter(key => key !== 'id' && key !== 'entityType' && key !== 'special_note') : [];
-
-
-    return (
-        // Modal Overlay (Full screen, centered)
-        <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-            
-            {/* Modal Panel */}
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col transform transition-all duration-300">
-                
-                {/* Modal Header */}
-                <div className={`flex-shrink-0 ${color} p-4 text-white flex justify-between items-center rounded-t-xl`}>
-                    <h2 className="text-xl font-bold flex items-center">
-                        <Icon size={24} className="mr-3" /> {title}
-                    </h2>
-                    <button onClick={onClose} className="text-white hover:text-red-300 transition" aria-label="Close Details">
-                        <X size={24} />
-                    </button>
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm z-50 flex justify-center items-center p-2 sm:p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-4xl max-h-[95vh] sm:max-h-[90vh] overflow-hidden"
+          >
+            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4 sm:p-6 text-white flex justify-between items-center">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="bg-white bg-opacity-20 p-1.5 sm:p-2 rounded-lg">
+                  <Info size={20} className="sm:w-6 sm:h-6" />
                 </div>
-
-                {/* Modal Body (Scrollable Content) */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                    
-                    {isLoading ? (
-                        <div className="text-center py-10">
-                            <h3 className="text-gray-500">Loading details for {itemType} #{itemId}...</h3>
-                        </div>
-                    ) : (
-                        <>
-                            {/* --- Main Summary --- */}
-                            <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                                <h3 className="text-xl font-extrabold text-slate-800">{detailData.name}</h3>
-                                <p className="text-sm text-gray-600 mt-1">Status: **{detailData.status}** | ID: {detailData.id}</p>
-                            </div>
-
-                            {/* --- Key Attributes Grid --- */}
-                            <div className="space-y-1 divide-y divide-gray-100 border border-gray-200 rounded-lg shadow-sm">
-                                <h4 className="p-3 text-lg font-semibold text-indigo-600 bg-gray-50 rounded-t-lg">Full Record Attributes</h4>
-                                {dataKeys.map(key => (
-                                    <DetailItem key={key} label={key} value={detailData[key]} />
-                                ))}
-                            </div>
-                            
-                            {/* --- Special Notes --- */}
-                            <div className="p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                                <h4 className="text-lg font-semibold text-yellow-800 flex items-center">
-                                    <FileText size={18} className="mr-2" /> Special Notes
-                                </h4>
-                                <p className="text-sm text-gray-700 mt-2">{detailData.special_note}</p>
-                            </div>
-                            
-                        </>
-                    )}
-                </div>
-
-                {/* Footer Actions */}
-                <div className="flex-shrink-0 p-4 border-t bg-gray-50 flex justify-end">
-                    <button onClick={onClose} className="bg-white text-gray-700 border border-gray-300 font-bold py-2.5 px-6 rounded-lg shadow-md hover:bg-gray-100 transition">
-                        Close
-                    </button>
-                </div>
+                <h2 className="text-lg sm:text-2xl font-bold truncate">{title || 'Details'}</h2>
+              </div>
+              <button onClick={onClose} className="text-white hover:bg-white hover:bg-opacity-20 p-1.5 sm:p-2 rounded-lg transition-all flex-shrink-0">
+                <X size={20} className="sm:w-6 sm:h-6" />
+              </button>
             </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto max-h-[calc(95vh-140px)] sm:max-h-[calc(90vh-160px)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                {Object.entries(data).map(([key, value]) => {
+                  if (key === 'id') return null;
+                  const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                  return (
+                    <motion.div key={key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-gray-50 to-gray-100 p-3 sm:p-4 rounded-lg sm:rounded-xl border border-gray-200 hover:shadow-md transition-shadow">
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{formattedKey}</p>
+                      <p className="text-sm sm:text-base font-medium text-gray-800 break-words">{value || '—'}</p>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-gray-50 px-4 sm:px-6 py-3 sm:py-4 border-t border-gray-200 flex justify-end">
+              <button onClick={onClose} className="bg-indigo-600 text-white font-semibold py-2 sm:py-2.5 px-5 sm:px-6 rounded-lg hover:bg-indigo-700 transition-all shadow-md hover:shadow-lg text-sm sm:text-base">
+                Close
+              </button>
+            </div>
+          </motion.div>
         </div>
-    );
+      )}
+    </AnimatePresence>
+  );
 };
 
 export default MoreInfoModal;

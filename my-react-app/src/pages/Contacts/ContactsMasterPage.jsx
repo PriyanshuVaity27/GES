@@ -57,18 +57,10 @@ const ContactsMasterPage = () => {
                         </p>
                     </div>
 
-                    {/* Action Buttons Group (Matches standard CRM UI) */}
-                    <div className="flex space-x-3">
-                        <button className="flex items-center bg-gray-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:bg-gray-800 transition"><LayoutList size={18} className="mr-2" /> Template</button>
-                        <button className="flex items-center bg-orange-500 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:bg-orange-600 transition"><Upload size={18} className="mr-2" /> Import</button>
-                        <button className="flex items-center bg-green-600 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:bg-green-700 transition"><Download size={18} className="mr-2" /> Export</button>
-                        
-                        {/* 🎯 DYNAMIC ADD BUTTON: NOW A BUTTON THAT TRIGGERS MODAL */}
-                        <button
-                            onClick={() => setIsModalOpen(true)} // <-- TRIGGERS THE MODAL
-                            className="flex items-center bg-indigo-600 text-white font-bold py-2.5 px-4 rounded-lg shadow-lg hover:bg-indigo-700 transition"
-                        >
-                            <Plus size={18} className="mr-2" /> {currentConfig.addButton}
+                    {/* Action Buttons Group */}
+                    <div className="flex flex-wrap gap-2 sm:gap-3">
+                        <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-indigo-600 text-white font-bold py-2.5 px-4 rounded-lg shadow-lg hover:bg-indigo-700 transition">
+                            <Plus size={18} className="mr-2" />{currentConfig.addButton}
                         </button>
                     </div>
                 </div>

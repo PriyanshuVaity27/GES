@@ -9,7 +9,10 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    // Set the development server port to 300
-    port: 3000
+    host: '0.0.0.0',
+    port: 5000,
+    hmr: {
+      clientPort: 443
+    }
   }
 })

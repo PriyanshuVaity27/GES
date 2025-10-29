@@ -51,6 +51,9 @@ import IndividualOwnerContactsPage from './pages/Contacts/IndividualOwnerContact
 import BrokerContactsPage from './pages/Contacts/BrokerContactsPage';
 import OthersContactsPage from './pages/Contacts/OthersContactsPage';
 
+// --- IMPORT/EXPORT HUB ---
+import ImportExportHub from './pages/ImportExportHub';
+
 // --- PLACEHOLDER VIEWS ---
 const DetailView = ({ type }) => <h1>🏗️ {type} Detail View (ID: :id)</h1>;
 const NewForm = ({ type }) => <h1>📝 New {type} Form</h1>;
@@ -103,6 +106,7 @@ function App() {
           
           <Route path="/users" element={<UsersPage />} />
           <Route path="/pending-actions" element={<PendingActionsPage />} />
+          <Route path="/import-export" element={<ImportExportHub />} />
           
           {/* LEADS MANAGEMENT */}
           <Route path="/leads" element={<LeadsMasterPage />}>

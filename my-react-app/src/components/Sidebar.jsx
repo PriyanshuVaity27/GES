@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
     LayoutDashboard, Clock, Phone, Users, HardHat, 
-    Package, LandPlot, User, Code, LogOut, X, Menu 
+    Package, LandPlot, User, Code, LogOut, X, Menu, FileSpreadsheet 
 } from 'lucide-react';
 
 // --- DEFINITIVE NAVIGATION ITEMS WITH CORRECTED ROLE ASSIGNMENTS ---
@@ -19,6 +19,7 @@ const NAV_ITEMS_FULL = [
 
     // --- ADMIN ONLY ACCESS (Restricted) ---
     { name: 'Pending Actions', icon: Clock, path: '/pending-actions', role: 'admin' },
+    { name: 'Import/Export', icon: FileSpreadsheet, path: '/import-export', role: 'admin' },
     { name: 'Users', icon: User, path: '/users', role: 'admin' }, // User management
 ];
 

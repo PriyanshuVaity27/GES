@@ -1,8 +1,8 @@
 // server/src/middlewares/auth.middleware.js
-const jwt = require('jsonwebtoken');
-const User = require('../models/User.model');
+import jwt from 'jsonwebtoken'; // <-- CHANGED
+import User from '../models/User.model.js'; // <-- CHANGED (and added .js)
 
-const protect = async (req, res, next) => {
+export const protect = async (req, res, next) => { // <-- CHANGED (added 'export')
     let token;
 
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -17,7 +17,7 @@ const protect = async (req, res, next) => {
             
             // Ensure req.user has the current role from the token
             if (req.user) {
-                req.user.role = decoded.role;
+                req.user.role = decoded.role; // Attach role from token to req.user
                 next();
             } else {
                 res.status(401).json({ message: 'Not authorized, user not found' });
@@ -34,4 +34,3 @@ const protect = async (req, res, next) => {
     }
 };
 
-module.exports = { protect };

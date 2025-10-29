@@ -1,21 +1,23 @@
 // BuildFlowCRM/server/src/app.js
-
-const express = require('express');
-const cors = require('cors');
+import express from 'express';
+import cors from 'cors';
 
 // --- 1. Middleware Imports ---
-const { notFound, errorHandler } = require('./middlewares/error.middleware'); 
+// Make sure to add .js to your local file imports
+import { notFound, errorHandler } from './middlewares/error.middleware.js'; 
 
 // --- 2. Route Imports ---
-const authRoutes = require('./routes/auth.routes');
-const contactsRoutes = require('./routes/contacts.routes');
-const leadsRoutes = require('./routes/leads.routes');
-const developerCompanyRoutes = require('./routes/developerCompany.routes');
-const inventoryRoutes = require('./routes/inventory.routes');
-const landRoutes = require('./routes/land.routes');
-const pendingActionRoutes = require('./routes/pendingAction.routes');
-const projectRoutes = require('./routes/project.routes');
-const importExportRoutes = require('./routes/importExport.routes'); // NEW
+import authRoutes from './routes/auth.routes.js';
+import contactsRoutes from './routes/contacts.routes.js';
+import leadsRoutes from './routes/leads.routes.js';
+import developerCompanyRoutes from './routes/developerCompany.routes.js';
+import inventoryRoutes from './routes/inventory.routes.js';
+import landRoutes from './routes/land.routes.js';
+import pendingActionRoutes from './routes/pendingAction.routes.js';
+import projectRoutes from './routes/project.routes.js';
+import importExportRoutes from './routes/importExport.routes.js';
+import usersRoutes from './routes/users.routes.js';
+
 // --- 3. App Initialization ---
 const app = express();
 
@@ -23,23 +25,24 @@ const app = express();
 app.use(cors()); 
 app.use(express.json()); 
 
-
 // --- 5. Routes Definition ---
 app.use('/api/auth', authRoutes);
-app.use('/api/contacts', contactsRoutes);        
-app.use('/api/leads', leadsRoutes);             
+app.use('/api/contacts', contactsRoutes);        
+app.use('/api/leads', leadsRoutes);             
 app.use('/api/developers', developerCompanyRoutes); 
-app.use('/api/inventory', inventoryRoutes);       
-app.use('/api/land', landRoutes);                 
+app.use('/api/inventory', inventoryRoutes);       
+app.use('/api/land', landRoutes);                 
 app.use('/api/pending-actions', pendingActionRoutes); 
-app.use('/api/projects', projectRoutes);          
-app.use('/api/import-export', importExportRoutes); // NEW ROUTE
+app.use('/api/projects', projectRoutes);          
+app.use('/api/import-export', importExportRoutes);
+app.use('/api/users', usersRoutes);
+
 // --- 6. Base Route ---
 app.get('/', (req, res) => res.send('BuildFlowCRM API Running!'));
-
 
 // --- 7. Error Handlers (MUST be last) ---
 app.use(notFound);
 app.use(errorHandler);
 
-module.exports = app;
+// --- 8. Export ---
+export default app; // Changed from module.exports

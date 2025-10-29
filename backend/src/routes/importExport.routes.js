@@ -1,9 +1,8 @@
 // server/src/routes/importExport.routes.js
-const express = require('express');
-const { protect } = require('../middlewares/auth.middleware');
-const { importData, exportData } = require('../controllers/importExport.controller');
-// NOTE: Must implement excelUpload middleware (see Step 4)
-const { excelUpload } = require('../middlewares/upload.middleware'); 
+import express from 'express'; // <-- CHANGED
+import { protect } from '../middlewares/auth.middleware.js'; // <-- CHANGED (and added .js)
+import { importData, exportData } from '../controllers/importExport.controller.js'; // <-- CHANGED (and added .js)
+import { excelUpload } from '../middlewares/upload.middleware.js'; // <-- CHANGED (and added .js)
 
 const router = express.Router();
 
@@ -13,4 +12,4 @@ router.post('/import/:entityType', protect, excelUpload, importData);
 // Route for exporting data
 router.get('/export/:entityType', protect, exportData);
 
-module.exports = router;
+export default router; // <-- CHANGED

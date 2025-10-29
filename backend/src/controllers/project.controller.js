@@ -1,9 +1,9 @@
 // server/src/controllers/project.controller.js
-const projectService = require('../services/project.service');
+import * as projectService from '../services/project.service.js'; // <-- CHANGED
 
 // @desc    CREATE a Project (All 4 Types)
 // @route   POST /api/projects
-const createProject = async (req, res, next) => {
+export const createProject = async (req, res, next) => { // <-- Added 'export'
     try {
         // The service layer handles validation against the new unique types
         const newProject = await projectService.createProject(req.body, req.user);
@@ -18,7 +18,7 @@ const createProject = async (req, res, next) => {
 
 // @desc    GET All Projects (Filtered by RBAC & optional ?type=)
 // @route   GET /api/projects
-const getProjects = async (req, res, next) => {
+export const getProjects = async (req, res, next) => { // <-- Added 'export'
     try {
         const projectType = req.query.type; 
         const projects = await projectService.getAllProjects(req.user, projectType);
@@ -30,7 +30,7 @@ const getProjects = async (req, res, next) => {
 
 // @desc    GET Single Project
 // @route   GET /api/projects/:id
-const getProject = async (req, res, next) => {
+export const getProject = async (req, res, next) => { // <-- Added 'export'
     try {
         const project = await projectService.getProjectById(req.params.id, req.user);
         res.status(200).json(project);
@@ -41,14 +41,28 @@ const getProject = async (req, res, next) => {
 
 // @desc    UPDATE a Project
 // @route   PUT /api/projects/:id
-const updateProject = async (req, res, next) => {
+export const updateProject = async (req, res, next) => { // <-- Added 'export'
     try {
         // Service returns the action object (Employee) or the updated project (Admin)
-        const updatedProject = await projectService.updateProject(req.params.id, req.body, req.user);
-        res.status(200).json(updatedProject); 
+        const result = await projectService.updateProject(req.params.id, req.body, req.user);
+        
+        // --- IMPROVEMENT: Handle different service responses ---
+        if (result.pendingAction) {
+            // Employee submitted a request
+            res.status(202).json({ // 202 "Accepted"
+                message: result.message,
+                pendingAction: result.pendingAction
+            });
+        } else {
+            // Admin updated directly
+            res.status(200).json({
+                message: 'Project updated.',
+                project: result // 'result' is the updatedProject
+            });
+        }
     } catch (error) {
         if (error.message.includes('Permission denied') || error.message.includes('Admin approval')) {
-             return res.status(403).json({ message: error.message });
+            return res.status(403).json({ message: error.message });
         }
         next(error);
     }
@@ -56,17 +70,22 @@ const updateProject = async (req, res, next) => {
 
 // @desc    DELETE a Project
 // @route   DELETE /api/projects/:id
-const deleteProject = async (req, res, next) => {
+export const deleteProject = async (req, res, next) => { // <-- Added 'export'
     try {
         const result = await projectService.deleteProject(req.params.id, req.user);
-        // Service returns success message or pending action object
-        res.status(200).json(result); 
+        
+        // --- IMPROVEMENT: Handle different service responses ---
+        if (result.pendingAction) {
+            res.status(202).json(result); // 202 "Accepted"
+        } else {
+            res.status(200).json(result); // 200 "OK"
+        }
     } catch (error) {
         if (error.message.includes('Permission denied') || error.message.includes('Admin approval')) {
-             return res.status(403).json({ message: error.message });
+            return res.status(403).json({ message: error.message });
         }
         next(error);
     }
 };
 
-module.exports = { createProject, getProjects, getProject, updateProject, deleteProject };
+// module.exports = { createProject, getProjects, getProject, updateProject, deleteProject }; // <-- REMOVED

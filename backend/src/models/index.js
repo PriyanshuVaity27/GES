@@ -1,14 +1,17 @@
 // server/src/models/index.js
+import mongoose from 'mongoose';
 
-// Require all model files to ensure Mongoose compiles the schemas and discriminators ONCE.
-require('./User.model');
-require('./Lead.model');
-require('./Contact.model');
-require('./DeveloperCompany.model');
-require('./Project.model');
-require('./Inventory.model');
-require('./Land.model');
-require('./PendingAction.model');
+// Import all model files to ensure Mongoose compiles the schemas
+// and discriminators ONCE. The order doesn't matter,
+// as long as they are all imported before the server starts.
+import './User.model.js';
+import './Lead.model.js';
+import './Contact.model.js';
+import './DeveloperCompany.model.js';
+import './Project.model.js';
+import './Inventory.model.js';
+import './Land.model.js';
+import './PendingAction.model.js';
 
 // Export Mongoose instance
-module.exports = require('mongoose');
+export default mongoose;

@@ -1,7 +1,13 @@
 // server/src/routes/project.routes.js
-const express = require('express');
-const { protect } = require('../middlewares/auth.middleware');
-const { createProject, getProjects, getProject, updateProject, deleteProject } = require('../controllers/project.controller');
+import express from 'express'; // <-- CHANGED
+import { protect } from '../middlewares/auth.middleware.js'; // <-- CHANGED (and added .js)
+import { 
+    createProject, 
+    getProjects, 
+    getProject, 
+    updateProject, 
+    deleteProject 
+} from '../controllers/project.controller.js'; // <-- CHANGED (and added .js)
 
 const router = express.Router();
 
@@ -14,4 +20,4 @@ router.route('/:id')
     .put(protect, updateProject)
     .delete(protect, deleteProject);
 
-module.exports = router;
+export default router; // <-- CHANGED

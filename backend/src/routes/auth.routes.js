@@ -1,11 +1,11 @@
 // server/src/routes/auth.routes.js
-const express = require('express');
-const { loginUser, getUserProfile } = require('../controllers/auth.controller');
-const { protect } = require('../middlewares/auth.middleware');
+import express from 'express'; // <-- CHANGED
+import { loginUser, getUserProfile } from '../controllers/auth.controller.js'; // <-- CHANGED (and added .js)
+import { protect } from '../middlewares/auth.middleware.js'; // <-- CHANGED (and added .js)
 
 const router = express.Router();
 
 router.post('/login', loginUser);
 router.route('/profile').get(protect, getUserProfile); 
 
-module.exports = router;
+export default router; // <-- CHANGED

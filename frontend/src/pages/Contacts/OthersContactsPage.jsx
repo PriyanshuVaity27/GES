@@ -9,19 +9,18 @@ import DataTable from '../../components/DataTable';
 import MoreInfoModal from '../../components/MoreInfoModal';
 
 // API URL
-const API_BASE_URL = 'http://localhost:5000/api/contacts'; // Adjust if needed
+const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
 const OthersContactsPage = () => {
     const [searchTerm, setSearchTerm] = useState('');
-    const [contacts, setContacts] = useState([]); // Start empty
+    const [contacts, setContacts] = useState([]); 
     const [isLoading, setIsLoading] = useState(true);
     const [infoModal, setInfoModal] = useState({ isOpen: false, data: null });
-    const { refreshKey } = useOutletContext(); // Get refresh key
+    const { refreshKey } = useOutletContext(); 
 
     // --- Fetch Other Contacts ---
     const fetchOtherContacts = async () => {
         if (contacts.length === 0) setIsLoading(true);
-        console.log("Fetching Other Contacts...");
         try {
             const token = localStorage.getItem('userToken');
             const response = await fetch(`${API_BASE_URL}?type=Other`, {
@@ -32,7 +31,6 @@ const OthersContactsPage = () => {
                 throw new Error(errData.message || 'Failed to fetch other contacts.');
             }
             const data = await response.json();
-            console.log("Fetched Other Contacts:", data.length);
             setContacts(data);
         } catch (error) {
             console.error("Error fetching other contacts:", error);
@@ -42,7 +40,7 @@ const OthersContactsPage = () => {
     };
 
     // --- useEffect depends on refreshKey ---
-     useEffect(() => {
+    useEffect(() => {
         fetchOtherContacts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [refreshKey]);
@@ -53,7 +51,7 @@ const OthersContactsPage = () => {
     };
 
     // --- Handle Deletion ---
-     const handleDelete = async (contactId, contactName) => {
+    const handleDelete = async (contactId, contactName) => {
         if (!window.confirm(`Are you sure you want to delete contact: ${contactName}?`)) {
             return;
         }
@@ -80,24 +78,27 @@ const OthersContactsPage = () => {
     const handleEdit = (rowToEdit) => { alert(`Editing: ${rowToEdit.first_name} ${rowToEdit.last_name} (Feature coming soon)`); };
 
     const filteredContacts = contacts.filter(contact =>
-        (contact.company_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        // FIX: Use company_or_name
+        (contact.company_or_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
         (contact.first_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (contact.last_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (contact.city || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (contact.email || '').toLowerCase().includes(searchTerm.toLowerCase())
+        // FIX: Use nested city field
+        (contact.location_details?.city || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        // FIX: Use email_id
+        (contact.email_id || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     // Columns based on base Contact schema + industry
     const columns = [
-        { key: 'company_name', label: 'Company/Name' },
-        { key: 'industry', label: 'Industry/Type' }, // Was 'type'
-        { key: 'first_name', label: 'Contact First Name' }, // Changed label
-        { key: 'last_name', label: 'Contact Last Name' }, // Added
+        { key: 'company_or_name', label: 'Company/Name' }, // FIX: Used company_or_name
+        { key: 'industry', label: 'Industry/Type' }, 
+        { key: 'first_name', label: 'Contact First Name' }, 
+        { key: 'last_name', label: 'Contact Last Name' }, 
         { key: 'designation', label: 'Designation' },
         { key: 'contact_no', label: 'Contact' },
-        { key: 'email', label: 'Email' },
-        { key: 'city', label: 'City' },
-        { key: 'location', label: 'Location' }
+        { key: 'email_id', label: 'Email' }, // FIX: Used email_id
+        { key: 'location_details.city', label: 'City' }, // FIX: Used nested field
+        { key: 'location_details.location', label: 'Location' } // FIX: Used nested field
     ];
 
 
@@ -126,7 +127,7 @@ const OthersContactsPage = () => {
                     <Search size={18} className="absolute left-3 top-2.5 sm:top-3 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search by company, name, city, email..." // Updated placeholder
+                        placeholder="Search by company, name, city, email..." 
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full pl-10 pr-3 py-2 sm:py-2.5 text-sm sm:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"

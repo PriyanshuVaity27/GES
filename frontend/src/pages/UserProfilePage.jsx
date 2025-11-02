@@ -55,7 +55,7 @@ const UserProfilePage = () => {
         navigate('/dashboard'); 
     };
 
-    const handleCancel = () => {
+    const handleCancel = () => {a
         // Revert form changes back to the last saved state
         setFormChanges(userData);
         setIsEditing(false);

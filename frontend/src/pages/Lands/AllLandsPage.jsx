@@ -1,9 +1,11 @@
+// /src/pages/Lands/AllLandsPage.jsx
+
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Edit, Trash2, Info } from 'lucide-react';
-// Assuming ActionButtons component is available via import
+import { Edit, Trash2, Info } from 'lucide-react';
 
 const ActionButtons = ({ itemId, itemName, type }) => {
+    // NOTE: In a real app, these should call the parent component's handlers (like onDelete/onEdit)
     const handleUpdate = () => { alert(`Editing ${type}: ${itemName}`); };
     const handleDelete = () => { if (window.confirm(`Are you sure you want to delete ${itemName}?`)) { console.log(`Deleting ${type} ID: ${itemId}`); } };
     const handleMoreInfo = () => { alert(`Showing detail for ${type}: ${itemName}`); };
@@ -37,24 +39,30 @@ const LandRow = ({ address, zone, size, status, owner, id }) => (
 );
 
 const AllLandsPage = () => {
-    // This SUB_TITLE is now just for display on the page content, not the header.
-    const SUB_TITLE = "All Active Properties"; 
     const COLUMNS = ["ADDRESS", "ZONING", "SIZE", "STATUS", "OWNER", "CRM ACTIONS"];
-    const TOTAL_COUNT = 3;
     
+    // Mock data
     const [searchTerm, setSearchTerm] = useState('');
     const lands = [
         { id: 201, address: '123 Main St, Anytown', zone: 'R-2 Residential', size: '1.2 Acres', status: 'Acquired', owner: 'M. Lee' },
         { id: 202, address: '400 Industrial Blvd', zone: 'I-1 Commercial', size: '5.0 Acres', status: 'Pending', owner: 'B. Gates' },
     ];
 
+    // NOTE: This search bar is redundant if LandsMasterPage is handling the data and filtering.
+    // It is kept here as a local component based on your input.
+
     return (
-        // This is the container for the table content, appearing below the tabs.
         <div className="space-y-4"> 
             
             {/* Search and Filter Bar */}
             <div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-4 bg-white p-4 rounded-xl shadow-sm border border-gray-200">
-                <input type="text" placeholder="Search by address or zone..." className="p-3 border border-gray-300 rounded-lg flex-1 focus:ring-indigo-500 focus:border-indigo-500" />
+                <input 
+                    type="text" 
+                    placeholder="Search by address or zone..." 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="p-3 border border-gray-300 rounded-lg flex-1 focus:ring-indigo-500 focus:border-indigo-500" 
+                />
                 <select className="p-3 border border-gray-300 rounded-lg md:w-48">
                     <option value="">Filter by Zoning</option>
                 </select>

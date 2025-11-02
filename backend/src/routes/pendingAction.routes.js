@@ -1,28 +1,18 @@
-// server/src/routes/project.routes.js
-import express from 'express'; // <-- CHANGED
-import { protect } from '../middlewares/auth.middleware.js'; // <-- CHANGED (and added .js)
-import { 
-    createProject, 
-    getProjects, 
-    getProject, 
-    updateProject, 
-    deleteProject 
-} from '../controllers/project.controller.js'; // <-- CHANGED (and added .js)
+// server/src/routes/pendingAction.routes.js (Example)
+import express from 'express';
+import { protect } from '../middlewares/auth.middleware.js'; 
+import { admin } from '../middlewares/role.middleware.js'; // Assuming this checks for req.user.role === 'admin'
+import { getPendingActions, approveAction, rejectAction } from '../controllers/pendingActions.controller.js';
 
 const router = express.Router();
 
 router.route('/')
-   // GET /api/projects (Read All)
-    .get(protect, getProjects)
-    // POST /api/projects (Create New)
-    .post(protect, createProject);
+    .get(protect, getPendingActions); // Accessible by employees (their own requests) and admins (all requests)
 
-router.route('/:id')
-    // GET /api/projects/:id (Read Single)
-    .get(protect, getProject)
-    // PUT /api/projects/:id (Update)
-    .put(protect, updateProject)
-  // DELETE /api/projects/:id (Delete)
-    .delete(protect, deleteProject);
+router.route('/:id/approve')
+    .post(protect, admin, approveAction); // Requires authentication and Admin role
 
-export default router; // <-- CHANGED
+router.route('/:id/reject')
+    .post(protect, admin, rejectAction); // Requires authentication and Admin role
+
+export default router;

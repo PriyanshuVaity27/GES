@@ -1,26 +1,27 @@
-// server/src/routes/land.routes.js
-import express from 'express'; // <-- CHANGED
-import { protect } from '../middlewares/auth.middleware.js'; // <-- CHANGED (and added .js)
-import { landUpload } from '../middlewares/upload.middleware.js'; // <-- CHANGED (and added .js)
+// server/src/routes/land.routes.js (CLEANED - Files Removed)
+
+import express from 'express'; 
+import { protect } from '../middlewares/auth.middleware.js'; 
+// REMOVED: landUpload import
 import { 
     createLand, 
     getLand, 
     getLandItem, 
     updateLand, 
     deleteLand 
-} from '../controllers/land.controller.js'; // <-- CHANGED (and added .js)
+} from '../controllers/land.controller.js'; 
 
 const router = express.Router();
 
 router.route('/')
-    .get(protect, getLand)
-    // Use the multer middleware (landUpload) before the controller
-    .post(protect, landUpload, createLand); 
+    .get(protect, getLand)
+    // REMOVED: landUpload middleware
+    .post(protect, createLand); 
 
 router.route('/:id')
-    .get(protect, getLandItem)
-    // Note: Update also needs upload middleware if files are changing
-    .put(protect, landUpload, updateLand) 
-    .delete(protect, deleteLand);
+    .get(protect, getLandItem)
+    // REMOVED: landUpload middleware
+    .put(protect, updateLand) 
+    .delete(protect, deleteLand);
 
-export default router; // <-- CHANGED
+export default router;

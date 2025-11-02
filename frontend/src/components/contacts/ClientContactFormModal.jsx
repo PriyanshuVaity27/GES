@@ -1,11 +1,10 @@
-// src/components/contacts/ClientContactFormModal.jsx
-import React, { useState, useEffect } from 'react'; // Added useEffect
-import { X, Users } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Users, Loader2 } from 'lucide-react'; 
 
 // Define API URL
-const API_BASE_URL = 'http://localhost:5000/api/contacts'; // Adjust if needed
+const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
-// --- Reusable FormInput Placeholder ---
+// --- Reusable FormInput Component ---
 const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, ...props }) => (
     <div className="space-y-1">
       <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
@@ -20,47 +19,53 @@ const FormInput = ({ id, label, type = 'text', required = false, children, value
 );
 
 
-const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { // Renamed onSubmit to onSubmitSuccess
+const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
+    // Initial state based on Client Contact schema
     const initialFormData = {
         first_name: '', last_name: '', designation: '', department: '',
-        contact_no: '', alternate_no: '', email: '', linkedin: '',
+        contact_no: '', alternate_no: '', email_id: '', linkedin_link: '', // FIX: Use email_id, linkedin_link to match schema
         company_name: '', industry: '', city: '', location: ''
     };
     const [formData, setFormData] = useState(initialFormData);
-    const [isSubmitting, setIsSubmitting] = useState(false); // Loading state
-    const [error, setError] = useState(''); // Error state
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState('');
 
-    // Reset form when modal opens or closes
+    // Reset form state when modal closes
     useEffect(() => {
         if (!isOpen) {
             setFormData(initialFormData);
             setError('');
             setIsSubmitting(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
     if (!isOpen) return null;
 
     const handleInputChange = (e) => {
-        setError(''); // Clear error on input change
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-     };
+        setError('');
+        setFormData({ ...formData, [e.target.id]: e.target.value }); // FIX: Use e.target.id or name consistently
+    };
 
-    const handleSubmit = async (e) => { // Make async
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setIsSubmitting(true);
         setError('');
 
         try {
             const token = localStorage.getItem('userToken');
-            if (!token) {
-                throw new Error('Authentication error. Please log in again.');
-            }
+            if (!token) throw new Error('Authentication error. Please log in again.');
 
-            // Prepare data to send, including the contact_type
+            // Reconstruct nested location data for submission
+            const { city, location, ...rest } = formData;
             const dataToSend = {
-                ...formData,
-                contact_type: 'Client' // Explicitly set the type for the backend
+                ...rest,
+                // CRITICAL FIX: Use 'type' as discriminator key
+                type: 'Client', 
+                location_details: {
+                    city: city,
+                    location: location
+                }
             };
 
             const response = await fetch(API_BASE_URL, {
@@ -75,18 +80,16 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { // Re
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.message || 'Failed to create client contact.');
+                throw new Error(result.message || 'Failed to create client contact due to validation issues.');
             }
 
-            // Call the success handler passed from the parent
-            onSubmitSuccess(result.contact); // Pass the newly created contact data
-            alert('Client contact created successfully!');
-            onClose(); // Close modal on success
+            onSubmitSuccess(result.contact); 
+            console.log('Client contact created successfully:', result.contact); 
+            onClose(); 
 
         } catch (err) {
             console.error("Error creating contact:", err);
-            setError(err.message); // Show error message to user
-            // Keep modal open on error
+            setError(err.message);
         } finally {
             setIsSubmitting(false);
         }
@@ -94,7 +97,7 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { // Re
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm z-50 flex justify-center items-center p-4 sm:p-6">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col"> {/* Use flex-col */}
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
 
                 {/* Header */}
                 <div className="flex-shrink-0 bg-indigo-600 p-4 rounded-t-xl text-white flex justify-between items-center">
@@ -103,60 +106,61 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { // Re
                 </div>
 
                 {/* Form makes body scrollable */}
-                <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto flex-grow"> {/* Added flex-grow */}
+                <form onSubmit={handleSubmit} className="flex flex-col flex-grow overflow-hidden">
 
-                    {/* Error Message Display */}
-                    {error && <p className="text-red-600 bg-red-100 p-3 rounded-lg text-sm font-medium">{error}</p>}
+                    <div className="p-6 space-y-6 overflow-y-auto"> {/* Scrollable area */}
+                        {/* Error Message Display */}
+                        {error && <p className="text-red-600 bg-red-100 p-3 rounded-lg text-sm font-medium">{error}</p>}
 
-                    {/* 1. Contact Information */}
-                    <div className="p-4 rounded-xl border border-blue-200 bg-blue-50">
-                        <h3 className="text-lg font-bold text-blue-800 border-b pb-2 mb-4">Contact Information</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4"> {/* Responsive grid */}
-                            <FormInput id="first_name" label="First Name" required value={formData.first_name} onChange={handleInputChange} />
-                            <FormInput id="last_name" label="Last Name" required value={formData.last_name} onChange={handleInputChange} />
-                            <FormInput id="designation" label="Designation" value={formData.designation} onChange={handleInputChange} />
-                            <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} />
-                            <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} />
-                            <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} />
-                            <FormInput id="email" label="Email ID" type="email" required value={formData.email} onChange={handleInputChange} />
-                            <FormInput id="linkedin" label="LinkedIn Link" value={formData.linkedin} onChange={handleInputChange} placeholder="URL" />
+                        {/* 1. Contact Information */}
+                        <div className="p-4 rounded-xl border border-blue-200 bg-blue-50">
+                            <h3 className="text-lg font-bold text-blue-800 border-b pb-2 mb-4">Contact Information</h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <FormInput id="first_name" label="First Name" required value={formData.first_name} onChange={handleInputChange} />
+                                <FormInput id="last_name" label="Last Name" required value={formData.last_name} onChange={handleInputChange} />
+                                <FormInput id="designation" label="Designation" value={formData.designation} onChange={handleInputChange} />
+                                <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} />
+                                <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} />
+                                <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} />
+                                <FormInput id="email_id" label="Email ID" type="email" required value={formData.email_id} onChange={handleInputChange} />
+                                <FormInput id="linkedin_link" label="LinkedIn Link" value={formData.linkedin_link} onChange={handleInputChange} placeholder="URL" />
+                            </div>
                         </div>
-                    </div>
 
-                    {/* 2. Basic Information */}
-                    <div className="p-4 rounded-xl border border-green-200 bg-green-50">
-                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Basic Information</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <FormInput id="company_name" label="Company Name" required value={formData.company_name} onChange={handleInputChange} />
-                            <FormInput id="industry" label="Industry" value={formData.industry} onChange={handleInputChange} />
+                        {/* 2. Basic Information (Client Specific) */}
+                        <div className="p-4 rounded-xl border border-green-200 bg-green-50">
+                            <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Client Specific Information</h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <FormInput id="company_name" label="Company Name" required value={formData.company_name} onChange={handleInputChange} />
+                                <FormInput id="industry" label="Industry" required value={formData.industry} onChange={handleInputChange} />
+                            </div>
                         </div>
-                    </div>
 
-                    {/* 3. Location Details */}
-                    <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50">
-                        <h3 className="text-lg font-bold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} /> {/* Added required */}
-                            <FormInput id="location" label="Location" value={formData.location} onChange={handleInputChange} /> {/* Changed label slightly */}
+                        {/* 3. Location Details */}
+                        <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50">
+                            <h3 className="text-lg font-bold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} />
+                                <FormInput id="location" label="Location" value={formData.location} onChange={handleInputChange} />
+                            </div>
                         </div>
-                    </div>
+                    </div> {/* End Scrollable area */}
 
+
+                    {/* Footer Actions (Sticky) */}
+                    <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
+                        <button type="button" onClick={onClose} disabled={isSubmitting} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition disabled:opacity-50">
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[120px]"
+                        >
+                            {isSubmitting ? <Loader2 size={18} className="animate-spin mr-1" /> : 'Save Client'}
+                        </button>
+                    </div>
                 </form>
-
-                 {/* Footer Actions (Sticky or at bottom) */}
-                 <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
-                    <button type="button" onClick={onClose} disabled={isSubmitting} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition disabled:opacity-50">
-                        Cancel
-                    </button>
-                    <button
-                        type="submit"
-                        onClick={handleSubmit} // Trigger form's onSubmit
-                        disabled={isSubmitting}
-                        className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[120px]" // Added min-width
-                    >
-                         {isSubmitting ? 'Saving...' : 'Save Client'}
-                    </button>
-                 </div>
             </div>
         </div>
     );

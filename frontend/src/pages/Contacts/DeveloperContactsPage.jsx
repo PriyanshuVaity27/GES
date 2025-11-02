@@ -1,32 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search } from 'lucide-react';
-import { useOutletContext } from 'react-router-dom'; // Import useOutletContext
+import { Search, Edit, Trash2, Info } from 'lucide-react';
+import { useOutletContext, useNavigate } from 'react-router-dom'; 
 
-// Remove mock data import
-// import { mockContacts } from '../../services/mockData';
-// --- FIX: Added .jsx extensions ---
+// Import actual components (assuming paths are correct)
 import ExcelToolbar from '../../components/ExcelToolbar.jsx';
 import DataTable from '../../components/DataTable.jsx';
 import MoreInfoModal from '../../components/MoreInfoModal.jsx';
 
 // API URL
-const API_BASE_URL = 'http://localhost:5000/api/contacts'; // Adjust if needed
+const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
 const DeveloperContactsPage = () => {
+    const navigate = useNavigate(); 
     const [searchTerm, setSearchTerm] = useState('');
-    const [contacts, setContacts] = useState([]); // Start with empty array
-    const [isLoading, setIsLoading] = useState(true); // Loading state
+    const [contacts, setContacts] = useState([]); 
+    const [isLoading, setIsLoading] = useState(true); 
     const [infoModal, setInfoModal] = useState({ isOpen: false, data: null });
-    const { refreshKey } = useOutletContext(); // Get refreshKey from parent context
+    const { refreshKey } = useOutletContext(); 
 
     // --- Fetch Developer Contacts ---
-    const fetchDeveloperContacts = async () => { // Made it a reusable function
-        // Keep loading indicator active only if fetching for the first time or refreshing
+    const fetchDeveloperContacts = async () => { 
         if (contacts.length === 0) {
             setIsLoading(true);
         }
-        console.log("Fetching Developer Contacts..."); // Debug log
         try {
             const token = localStorage.getItem('userToken');
             // Fetch contacts specifically of type 'Developer'
@@ -38,31 +35,27 @@ const DeveloperContactsPage = () => {
                 throw new Error(errData.message || 'Failed to fetch developer contacts.');
             }
             const data = await response.json();
-            console.log("Fetched Developer Contacts:", data.length); // Debug log
             setContacts(data);
         } catch (error) {
             console.error("Error fetching developer contacts:", error);
-            // alert("Error: " + error.message); // Avoid alert for fetch errors
         } finally {
-            setIsLoading(false); // Set loading false after fetch attempt
+            setIsLoading(false); 
         }
     };
 
-    // --- useEffect now depends on refreshKey ---
-     useEffect(() => {
-        fetchDeveloperContacts(); // Fetch on component mount AND when refreshKey changes
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]); // Add refreshKey to dependency array
+    // --- EFFECT ---
+    useEffect(() => {
+        fetchDeveloperContacts(); 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshKey]); 
 
     const handleImport = (result) => {
         alert(`Successfully imported ${result.rowCount} developer contacts!`);
-        // Re-fetch contacts after import to show new data
-        fetchDeveloperContacts();
+        fetchDeveloperContacts(); // Re-fetch contacts after import to show new data
     };
 
-     // --- Handle Deletion ---
-     const handleDelete = async (contactId, contactName) => {
-        // Use custom modal/dialog instead of confirm
+    // --- Handle Deletion ---
+    const handleDelete = async (contactId, contactName) => {
         if (!window.confirm(`Are you sure you want to delete contact: ${contactName}?`)) {
             return;
         }
@@ -73,48 +66,47 @@ const DeveloperContactsPage = () => {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
 
-            // Handle both 200 (Admin delete) and 202 (Employee request) as success locally
             if (!response.ok && response.status !== 202) {
                 const errData = await response.json();
                 throw new Error(errData.message || 'Failed to delete contact.');
             }
 
-             const result = await response.json();
-             alert(result.message); // Show backend message (deleted or request submitted)
+            const result = await response.json();
+            alert(result.message); 
 
-            // Re-fetch data after successful deletion/request to update list and counts
             fetchDeveloperContacts();
-             // Optionally filter locally only if status is 200
-            // if(response.status === 200){
-            //     setContacts(contacts.filter(c => c._id !== contactId));
-            // }
-
         } catch (error) {
             console.error("Error deleting contact:", error);
             alert("Error deleting contact: " + error.message);
         }
     };
 
+    // --- Handle Edit (NAVIGATES TO EDIT PAGE) ---
+    const handleEdit = (rowToEdit) => { 
+        // Route path assumed to be /contacts/edit-developer/:id
+        navigate(`/contacts/edit-developer/${rowToEdit._id}`); 
+    };
+
 
     const filteredContacts = contacts.filter(contact =>
         (contact.first_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (contact.last_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (contact.company_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (contact.email || '').toLowerCase().includes(searchTerm.toLowerCase())
+        // FIX: Using developer_name from Mongoose Discriminator
+        (contact.developer_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (contact.email_id || '').toLowerCase().includes(searchTerm.toLowerCase()) // FIX: Using email_id from schema
     );
 
     const columns = [
+        { key: 'developer_name', label: 'Company Name' }, // FIX: Used developer_name
+        { key: 'developer_type', label: 'Developer Type' }, // FIX: Added developer_type
         { key: 'first_name', label: 'First Name' },
         { key: 'last_name', label: 'Last Name' },
         { key: 'designation', label: 'Designation' },
-        { key: 'company_name', label: 'Company' },
         { key: 'contact_no', label: 'Contact' },
-        { key: 'email', label: 'Email' },
-        { key: 'city', label: 'City' }
-        // Add more columns as needed based on your Contact model
+        { key: 'email_id', label: 'Email' }, // FIX: Used email_id
+        { key: 'location_details.city', label: 'City' } // FIX: Used nested field
     ];
 
-    // Show loading indicator only on initial load
     if (isLoading && contacts.length === 0) return <div className="p-6 text-center">Loading developer contacts...</div>;
 
     return (
@@ -127,8 +119,8 @@ const DeveloperContactsPage = () => {
                     <p className="text-xs sm:text-sm text-gray-600">Manage your developer partner contact information</p>
                 </div>
                 <ExcelToolbar
-                    schemaKey="contacts_developer" // Ensure this key matches your config if used
-                    data={filteredContacts} // Export filtered data
+                    schemaKey="contacts_developer" 
+                    data={filteredContacts} 
                     onImport={handleImport}
                     entityName="Developer_Contacts"
                 />
@@ -140,7 +132,7 @@ const DeveloperContactsPage = () => {
                     <Search size={18} className="absolute left-3 top-2.5 sm:top-3 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search developer contacts..." // Updated placeholder
+                        placeholder="Search developer contacts..." 
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full pl-10 pr-3 py-2 sm:py-2.5 text-sm sm:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
@@ -152,16 +144,13 @@ const DeveloperContactsPage = () => {
             </div>
 
             {/* Data Table */}
-            {/* Show refresh indicator only when loading but contacts already exist */}
             {isLoading && contacts.length > 0 && <div className="text-center p-4 text-gray-600">Refreshing...</div>}
             <DataTable
                 data={filteredContacts}
                 columns={columns}
-                rowKey="_id" // Use MongoDB _id
+                rowKey="_id" 
                 onView={(row) => setInfoModal({ isOpen: true, data: row })}
-                // TODO: Implement Edit navigation/modal for contacts
-                onEdit={(row) => alert(`Editing: ${row.first_name} ${row.last_name} (Feature coming soon)`)}
-                // Call handleDelete with _id and name
+                onEdit={handleEdit} 
                 onDelete={(row) => handleDelete(row._id, `${row.first_name} ${row.last_name}`)}
             />
 
@@ -177,4 +166,3 @@ const DeveloperContactsPage = () => {
 };
 
 export default DeveloperContactsPage;
-

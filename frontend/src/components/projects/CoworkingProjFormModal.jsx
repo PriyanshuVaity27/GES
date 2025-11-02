@@ -1,125 +1,192 @@
 import React, { useState } from 'react';
-import { X, Users, DollarSign } from 'lucide-react'; 
+import { X, Building, Loader2 } from 'lucide-react';
 
-// --- Reusable FormInput Placeholder (Assume shared component is used) ---
-const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, ...props }) => (
+// --- Reusable FormInput ---
+const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, disabled, ...props }) => (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
-      {type === 'select' ? (
-        <select id={id} onChange={onChange} required={required} value={value} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white" {...props}>{children}</select>
-      ) : type === 'textarea' ? (
-        <textarea id={id} rows="3" onChange={onChange} required={required} value={value} placeholder={placeholder} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white" {...props} />
-      ) : (
-        <input id={id} type={type} onChange={onChange} required={required} value={value} placeholder={placeholder} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white" {...props} />
-      )}
+        <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
+        {type === 'select' ? (
+            <select id={id} name={id} onChange={onChange} required={required} value={value} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white disabled:bg-gray-100" {...props}>{children}</select>
+        ) : type === 'textarea' ? (
+            <textarea id={id} name={id} rows="3" onChange={onChange} required={required} value={value} placeholder={placeholder} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white" {...props} />
+        ) : (
+            <input id={id} name={id} type={type} onChange={onChange} required={required} value={value} placeholder={placeholder} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white disabled:bg-gray-100" {...props} />
+        )}
     </div>
 );
 
-const CoworkingProjFormModal = ({ isOpen, onClose, onSubmit }) => {
-    if (!isOpen) return null;
+const API_BASE_URL = 'http://localhost:5000/api/projects';
+
+const CoworkingProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminatorType }) => {
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState(null);
 
     const [formData, setFormData] = useState({ 
-        // Project Specific Attributes
-        coworking_space_name: '', grade: '', developer_owner: '', status: '', 
-        contact_no: '', alternate_no: '', email: '', city: '', location: '', google_location: '',
-        no_of_seats: '', availability_of_seats: '', per_open_desk_cost: '', 
-        per_dedicated_desk_cost: '', setup_fees: '', amenities: '', remark: '', landmarks: ''
+        project_type: discriminatorType, // e.g., 'ProjectCoworking'
+        project_name: '', // Use 'project_name' to match base schema
+        grade: '', 
+        developer_owner: '', 
+        status: 'Active',
+        contact_no: '',
+        alternate_no: '',
+        email: '',
+        city: '',
+        location: '',
+        google_location: '',
+        landmarks: '',
+        // Coworking specific
+        coworking_space_name: '',
+        no_of_seats: '',
+        availability_of_seats: '',
+        per_open_desk_cost: '',
+        dedicated_desk_cost: '', // Note: Mongoose model key
+        setup_fees: '',
+        amenities: '',
+        remark: ''
     });
 
-    const handleInputChange = (e) => { setFormData({ ...formData, [e.target.id]: e.target.value }); };
+    if (!isOpen) return null;
 
-    const handleSubmit = (e) => {
+    const handleInputChange = (e) => { 
+        const { id, value, type } = e.target;
+        // Special mapping for the name
+        if (id === 'coworking_space_name') {
+            setFormData((prevData) => ({ 
+                ...prevData,
+                coworking_space_name: value,
+                project_name: value // Sync with base project_name
+            }));
+        } else {
+            setFormData((prevData) => ({ 
+                ...prevData, 
+                [id]: type === 'number' ? Number(value) : value 
+            }));
+        }
+    };
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        onSubmit({ type: 'coworking', ...formData });
-        onClose();
+        setIsSubmitting(true);
+        setError(null);
+
+        // Validation
+        const requiredFields = ['coworking_space_name', 'grade', 'developer_owner', 'status', 'contact_no', 'email', 'city', 'location'];
+        const isValid = requiredFields.every(field => formData[field] !== '' && formData[field] !== null && formData[field] !== undefined);
+        
+        if (!isValid) {
+             setError('Please fill out all required fields.');
+             setIsSubmitting(false);
+             return;
+        }
+
+        try {
+            const token = localStorage.getItem('userToken');
+            const response = await fetch(API_BASE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(formData)
+            });
+
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Failed to create project.');
+            
+            onSubmitSuccess(result.project); 
+            onClose(); 
+
+        } catch (err) {
+            console.error("Submission Error:", err);
+            setError(err.message || 'An unknown error occurred.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm z-50 flex justify-center items-center p-4 sm:p-6">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-                
-                {/* Header */}
-                <div className="flex-shrink-0 bg-indigo-600 p-4 rounded-t-xl text-white flex justify-between items-center">
-                    <h2 className="text-xl font-bold flex items-center"><Users size={20} className="mr-3" /> Add Coworking Space Project</h2>
-                    <button onClick={onClose} className="text-white hover:text-red-300 transition" aria-label="Close Form"><X size={24} /></button>
+        <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+                <div className="bg-indigo-600 p-4 rounded-t-xl text-white flex justify-between items-center">
+                    <h2 className="text-xl font-bold flex items-center"><Building size={20} className="mr-3" /> Add Coworking Space Project</h2>
+                    <button onClick={onClose} disabled={isSubmitting} className="text-white hover:text-red-300 transition" aria-label="Close Form"><X size={24} /></button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-6">
-                    
-                    {/* 1. Basic Information */}
-                    <div className="p-4 rounded-xl border border-blue-200 bg-blue-50">
-                        <h3 className="text-lg font-bold text-blue-800 border-b pb-2 mb-4">Basic Information</h3>
-                        <div className="grid grid-cols-3 gap-6">
-                            
-                            <FormInput id="coworking_space_name" label="Coworking Space Name" required value={formData.coworking_space_name} onChange={handleInputChange} />
-                            
-                            <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange}>
-                                <option value="">Select Grade *</option>
-                                <option value="A+">Grade A+</option>
-                                <option value="A">Grade A</option>
-                                <option value="B">Grade B</option>
-                            </FormInput>
-                            
-                            <FormInput id="developer_owner" label="Developer / Owner" required value={formData.developer_owner} onChange={handleInputChange} />
-                            
-                            <FormInput id="status" label="Status" type="select" required value={formData.status} onChange={handleInputChange}>
-                                <option value="">Select Status *</option>
-                                <option value="Active">Active</option>
-                                <option value="Inactive">Inactive</option>
-                                <option value="Construction">Under Construction</option>
-                            </FormInput>
+                <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
+                    <div className="p-6 space-y-6 overflow-y-auto">
+                        
+                        {/* Basic Information */}
+                        <div className="p-4 rounded-xl border border-blue-200 bg-blue-50">
+                            <h3 className="text-lg font-bold text-blue-800 border-b pb-2 mb-4">Basic Information</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                                <FormInput id="coworking_space_name" label="Coworking Space Name" required value={formData.coworking_space_name} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange} disabled={isSubmitting}>
+                                    <option value="">Select Grade *</option>
+                                    <option value="Grade A+">Grade A+</option>
+                                    <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                </FormInput>
+                                <FormInput id="developer_owner" label="Developer / Owner" required value={formData.developer_owner} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="status" label="Status" type="select" required value={formData.status} onChange={handleInputChange} disabled={isSubmitting}>
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                    <option value="Under Construction">Under Construction</option>
+                                </FormInput>
+                            </div>
                         </div>
-                    </div>
 
-                    {/* 2. Contact Information */}
-                    <div className="p-4 rounded-xl border border-green-200 bg-green-50">
-                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Contact Information</h3>
-                        <div className="grid grid-cols-3 gap-6">
-                            <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} />
-                            <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} />
-                            <FormInput id="email" label="Email" type="email" required value={formData.email} onChange={handleInputChange} />
+                        {/* Contact & Location */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-4 rounded-xl border border-green-200 bg-green-50">
+                                <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Contact Information</h3>
+                                <div className="grid grid-cols-1 gap-6">
+                                    <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} disabled={isSubmitting} />
+                                    <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} disabled={isSubmitting} />
+                                    <FormInput id="email" label="Email" type="email" required value={formData.email} onChange={handleInputChange} disabled={isSubmitting} />
+                                </div>
+                            </div>
+                            <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50">
+                                <h3 className="text-lg font-bold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
+                                <div className="grid grid-cols-1 gap-6">
+                                    <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} disabled={isSubmitting} />
+                                    <FormInput id="location" label="Location" required value={formData.location} onChange={handleInputChange} disabled={isSubmitting} />
+                                    <FormInput id="google_location" label="Google Location" type="url" value={formData.google_location} onChange={handleInputChange} disabled={isSubmitting} />
+                                    <FormInput id="landmarks" label="Landmarks" value={formData.landmarks} onChange={handleInputChange} disabled={isSubmitting} />
+                                </div>
+                            </div>
                         </div>
-                    </div>
 
-                    {/* 3. Location Details */}
-                    <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50">
-                        <h3 className="text-lg font-bold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
-                        <div className="grid grid-cols-3 gap-6">
-                            <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} />
-                            <FormInput id="location" label="Location" required value={formData.location} onChange={handleInputChange} />
-                            <FormInput id="google_location" label="Google Location" value={formData.google_location} onChange={handleInputChange} />
-                            <FormInput id="landmarks" label="Landmarks" value={formData.landmarks} onChange={handleInputChange} />
-                        </div>
-                    </div>
 
-                    {/* 4. Coworking Space Details (Project Specific) */}
-                    <div className="p-4 rounded-xl border border-red-200 bg-red-50">
-                        <h3 className="text-lg font-bold text-red-800 border-b pb-2 mb-4">Coworking Space Details</h3>
-                        <div className="grid grid-cols-3 gap-6">
-                            <FormInput id="no_of_seats" label="No. of Seats" type="number" value={formData.no_of_seats} onChange={handleInputChange} />
-                            <FormInput id="availability_of_seats" label="Availability of Seats" type="number" value={formData.availability_of_seats} onChange={handleInputChange} />
-                        </div>
-                    </div>
-
-                    {/* 5. Pricing Details */}
-                    <div className="p-4 rounded-xl border border-yellow-200 bg-yellow-50">
-                        <h3 className="text-lg font-bold text-yellow-800 border-b pb-2 mb-4">Pricing Details</h3>
-                        <div className="grid grid-cols-3 gap-6">
-                            <FormInput id="per_open_desk_cost" label="Per Open Desk Cost" type="number" value={formData.per_open_desk_cost} onChange={handleInputChange} />
-                            <FormInput id="per_dedicated_desk_cost" label="Per Dedicated Desk Cost" type="number" value={formData.per_dedicated_desk_cost} onChange={handleInputChange} />
-                            <FormInput id="setup_fees" label="Setup Fees" type="number" value={formData.setup_fees} onChange={handleInputChange} />
+                        {/* Coworking Details */}
+                        <div className="p-4 rounded-xl border border-red-200 bg-red-50">
+                            <h3 className="text-lg font-bold text-red-800 border-b pb-2 mb-4">Coworking Space Details</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <FormInput id="no_of_seats" label="No. of Seats" type="number" value={formData.no_of_seats} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="availability_of_seats" label="Availability of Seats" type="number" value={formData.availability_of_seats} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="per_open_desk_cost" label="Per Open Desk Cost" type="number" value={formData.per_open_desk_cost} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="dedicated_desk_cost" label="Per Dedicated Desk Cost" type="number" value={formData.dedicated_desk_cost} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="setup_fees" label="Setup Fees" type="number" value={formData.setup_fees} onChange={handleInputChange} disabled={isSubmitting} />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                                <FormInput id="amenities" label="Amenities" type="textarea" value={formData.amenities} onChange={handleInputChange} disabled={isSubmitting} />
+                                <FormInput id="remark" label="Remark" type="textarea" value={formData.remark} onChange={handleInputChange} disabled={isSubmitting} />
+                            </div>
                         </div>
                         
-                        <div className="grid grid-cols-1 gap-6 pt-4">
-                            <FormInput id="amenities" label="Amenities" type="textarea" value={formData.amenities} onChange={handleInputChange} placeholder="List amenities separated by commas (e.g., WiFi, Meeting Rooms, Cafe)" />
-                            <FormInput id="remark" label="Remark" type="textarea" value={formData.remark} onChange={handleInputChange} placeholder="Any general project remarks." />
-                        </div>
+                        {error && (
+                            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                                <strong className="font-bold">Error: </strong>
+                                <span className="block sm:inline">{error}</span>
+                            </div>
+                        )}
                     </div>
 
-                    {/* Footer Action */}
-                    <div className="flex justify-end pt-4">
-                        <button type="submit" className="bg-indigo-600 text-white font-bold py-2.5 px-6 rounded-lg shadow-lg hover:bg-indigo-700 transition">
-                            Save Coworking Project
+                    <div className="flex justify-end items-center p-6 border-t border-gray-200 bg-white rounded-b-xl">
+                        <button type="button" onClick={onClose} disabled={isSubmitting} className="bg-white text-gray-700 border border-gray-300 font-semibold py-2 px-5 rounded-lg shadow-sm hover:bg-gray-100 transition mr-3">
+                            Cancel
+                        </button>
+                        <button type="submit" disabled={isSubmitting} className="bg-indigo-600 text-white font-bold py-2.5 px-6 rounded-lg shadow-lg hover:bg-indigo-700 transition disabled:bg-indigo-400 flex items-center">
+                            {isSubmitting ? <Loader2 size={20} className="animate-spin mr-2" /> : 'Save Project'}
                         </button>
                     </div>
                 </form>

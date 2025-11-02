@@ -1,9 +1,8 @@
-// src/components/contacts/DeveloperContactFormModal.jsx
-import React, { useState, useEffect } from 'react'; // Added useEffect
-import { X, Code } from 'lucide-react';
+import React, { useState, useEffect } from 'react'; 
+import { X, Code, Loader2 } from 'lucide-react'; // Added Loader2
 
 // Define API URL
-const API_BASE_URL = 'http://localhost:5000/api/contacts'; // Adjust if needed
+const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
 // --- Reusable FormInput Placeholder ---
 const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, ...props }) => (
@@ -19,13 +18,13 @@ const FormInput = ({ id, label, type = 'text', required = false, children, value
     </div>
 );
 
-const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { // Renamed prop
+const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { 
     const initialFormData = {
         first_name: '', last_name: '', designation: '', department: '',
-        contact_no: '', alternate_no: '', email: '', linkedin: '',
-        // Use 'company_name' consistently with the model
-        company_name: '', // Changed from developer_name
-        // 'type' is not a base field, remove it or map 'developer_type' if needed
+        contact_no: '', alternate_no: '', email_id: '', linkedin_link: '', // FIX: Use email_id, linkedin_link
+        // FIX: Use Mongoose discriminator fields
+        developer_name: '', // Mongoose field
+        developer_type: '', // Mongoose field
         city: '', location: ''
     };
     const [formData, setFormData] = useState(initialFormData);
@@ -39,22 +38,23 @@ const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { //
             setError('');
             setIsSubmitting(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
     if (!isOpen) return null;
 
     const handleInputChange = (e) => {
         setError('');
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-     };
+        setFormData({ ...formData, [e.target.id]: e.target.value }); // FIX: Use e.target.id
+    };
 
-    const handleSubmit = async (e) => { // Make async
+    const handleSubmit = async (e) => { 
         e.preventDefault();
         setIsSubmitting(true);
         setError('');
 
-        // Basic frontend validation (add more as needed)
-        if (!formData.first_name || !formData.last_name || !formData.contact_no || !formData.email || !formData.company_name || !formData.city) {
+        // Basic frontend validation
+        if (!formData.first_name || !formData.last_name || !formData.contact_no || !formData.email_id || !formData.developer_name || !formData.developer_type || !formData.city) {
             setError("Please fill in all required fields marked with *.");
             setIsSubmitting(false);
             return;
@@ -67,14 +67,18 @@ const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { //
                 throw new Error('Authentication error. Please log in again.');
             }
 
-            // Prepare data, including contact_type
+            // Reconstruct nested location data for submission
+            const { city, location, ...rest } = formData;
             const dataToSend = {
-                ...formData,
-                contact_type: 'Developer' // Explicitly set the type
+                ...rest,
+                // CRITICAL FIX: Use 'type' as discriminator key
+                type: 'Developer', 
+                location_details: {
+                    city: city,
+                    location: location
+                }
             };
-            // Remove the 'type' field if it was just for the dropdown, unless your backend expects it differently
-            // delete dataToSend.type;
-
+            
             const response = await fetch(API_BASE_URL, {
                 method: 'POST',
                 headers: {
@@ -90,9 +94,9 @@ const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { //
                 throw new Error(result.message || 'Failed to create developer contact.');
             }
 
-            onSubmitSuccess(result.contact); // Pass new contact data back
+            onSubmitSuccess(result.contact); 
             alert('Developer contact created successfully!');
-            onClose(); // Close modal on success
+            onClose(); 
 
         } catch (err) {
             console.error("Error creating contact:", err);
@@ -128,19 +132,23 @@ const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { //
                             <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} />
                             <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} />
                             <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} />
-                            <FormInput id="email" label="Email ID" type="email" required value={formData.email} onChange={handleInputChange} />
-                            <FormInput id="linkedin" label="LinkedIn Link" value={formData.linkedin} onChange={handleInputChange} placeholder="URL" />
+                            <FormInput id="email_id" label="Email ID" type="email" required value={formData.email_id} onChange={handleInputChange} />
+                            <FormInput id="linkedin_link" label="LinkedIn Link" value={formData.linkedin_link} onChange={handleInputChange} placeholder="URL" />
                         </div>
                     </div>
 
-                    {/* 2. Basic Information */}
+                    {/* 2. Basic Information (Developer Specific) */}
                     <div className="p-4 rounded-xl border border-green-200 bg-green-50">
-                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Basic Information</h3>
+                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Developer Specific Information</h3>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            {/* Use 'company_name' to match the base schema */}
-                            <FormInput id="company_name" label="Developer Company Name" required value={formData.company_name} onChange={handleInputChange} />
-                             {/* Add Industry field if needed */}
-                            {/* <FormInput id="industry" label="Industry" value={formData.industry} onChange={handleInputChange} /> */}
+                            <FormInput id="developer_name" label="Developer Company Name" required value={formData.developer_name} onChange={handleInputChange} />
+                            <FormInput id="developer_type" label="Developer Type" type="select" required value={formData.developer_type} onChange={handleInputChange}>
+                                <option value="">Select Type *</option>
+                                <option value="Corporate">Corporate</option>
+                                <option value="Coworking">Coworking</option>
+                                <option value="Warehouse">Warehouse</option>
+                                <option value="Mall">Mall</option>
+                            </FormInput>
                         </div>
                     </div>
 
@@ -152,22 +160,22 @@ const DeveloperContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => { //
                             <FormInput id="location" label="Location" value={formData.location} onChange={handleInputChange} />
                         </div>
                     </div>
-                 </form>
+                </form>
 
-                 {/* Footer Actions */}
-                 <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
+                {/* Footer Actions */}
+                <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
                     <button type="button" onClick={onClose} disabled={isSubmitting} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition disabled:opacity-50">
                         Cancel
                     </button>
                     <button
                         type="submit"
-                        onClick={handleSubmit} // Trigger form's onSubmit
+                        onClick={handleSubmit} 
                         disabled={isSubmitting}
-                        className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[150px]" // Adjusted min-width
+                        className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[150px]" 
                     >
-                         {isSubmitting ? 'Saving...' : 'Save Developer'}
+                        {isSubmitting ? <Loader2 size={18} className="animate-spin mr-1" /> : 'Save Developer'}
                     </button>
-                 </div>
+                </div>
             </div>
         </div>
     );

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, User } from 'lucide-react'; // Using User icon for Other
+import { X, User, Loader2 } from 'lucide-react'; 
 
 // Define API URL
-const API_BASE_URL = 'http://localhost:5000/api/contacts'; // Adjust if needed
+const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
 // --- Reusable FormInput Placeholder ---
 const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, ...props }) => (
@@ -18,17 +18,18 @@ const FormInput = ({ id, label, type = 'text', required = false, children, value
     </div>
 );
 
-// Changed prop name to onSubmitSuccess
 const OtherContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
     const initialFormData = {
         // Contact Attributes
         first_name: '', last_name: '', designation: '', department: '',
-        contact_no: '', alternate_no: '', email: '', linkedin: '',
-        // Basic/Company/Location Attributes
-        company_name: '', // Was company_or_name
+        contact_no: '', alternate_no: '', email_id: '', linkedin_link: '', // FIX: Use schema names
+        // FIX: Other Specific Attributes
+        company_or_name: '', 
         industry: '',
+        requirements: '', 
+        remark: '',
+        // Location
         city: '', location: ''
-        // requirements and remark removed
     };
     const [formData, setFormData] = useState(initialFormData);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,8 +49,8 @@ const OtherContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
 
     const handleInputChange = (e) => {
         setError('');
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-     };
+        setFormData({ ...formData, [e.target.id]: e.target.value }); // FIX: Use e.target.id
+    };
 
     const handleSubmit = async (e) => {
         e?.preventDefault();
@@ -57,8 +58,8 @@ const OtherContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
         setError('');
 
         // Basic frontend validation
-        if (!formData.first_name || !formData.last_name || !formData.contact_no || !formData.email || !formData.company_name || !formData.city) {
-            setError("Please fill in First Name, Last Name, Company/Name, Contact No, Email, and City.");
+        if (!formData.first_name || !formData.last_name || !formData.contact_no || !formData.email_id || !formData.company_or_name || !formData.industry || !formData.requirements || !formData.remark || !formData.city) {
+            setError("Please fill in all required fields marked with *.");
             setIsSubmitting(false);
             return;
         }
@@ -69,9 +70,16 @@ const OtherContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                 throw new Error('Authentication error. Please log in again.');
             }
 
+            // Reconstruct nested data for submission
+            const { city, location, ...rest } = formData;
             const dataToSend = {
-                ...formData,
-                contact_type: 'Other' // Explicitly set the type
+                ...rest,
+                // CRITICAL FIX: Use 'type' as discriminator key
+                type: 'Other', 
+                location_details: {
+                    city: city,
+                    location: location
+                }
             };
 
             const response = await fetch(API_BASE_URL, {
@@ -127,18 +135,21 @@ const OtherContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                             <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} />
                             <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} />
                             <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} />
-                            <FormInput id="email" label="Email ID" type="email" required value={formData.email} onChange={handleInputChange} />
-                            <FormInput id="linkedin" label="LinkedIn Link" value={formData.linkedin} onChange={handleInputChange} placeholder="URL" />
+                            <FormInput id="email_id" label="Email ID" type="email" required value={formData.email_id} onChange={handleInputChange} />
+                            <FormInput id="linkedin_link" label="LinkedIn Link" value={formData.linkedin_link} onChange={handleInputChange} placeholder="URL" />
                         </div>
                     </div>
 
-                    {/* 2. Basic Information */}
+                    {/* 2. Basic Information (Other Specific) */}
                     <div className="p-4 rounded-xl border border-green-200 bg-green-50">
-                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Basic Information</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            {/* Changed id/name to company_name */}
-                            <FormInput id="company_name" label="Company/Name" required value={formData.company_name} onChange={handleInputChange} />
-                            <FormInput id="industry" label="Industry/Type" value={formData.industry} onChange={handleInputChange} placeholder="E.g., Government, Utility, Vendor" />
+                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Other Specific Details</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormInput id="company_or_name" label="Company/Name" required value={formData.company_or_name} onChange={handleInputChange} />
+                            <FormInput id="industry" label="Industry/Type" required value={formData.industry} onChange={handleInputChange} placeholder="E.g., Government, Utility, Vendor" />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                            <FormInput id="requirements" label="Requirements" type="textarea" required value={formData.requirements} onChange={handleInputChange} />
+                            <FormInput id="remark" label="Remark" type="textarea" required value={formData.remark} onChange={handleInputChange} />
                         </div>
                     </div>
 
@@ -150,22 +161,22 @@ const OtherContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                             <FormInput id="location" label="Location/Area" value={formData.location} onChange={handleInputChange} />
                         </div>
                     </div>
-                 </div> {/* End Form Content Div */}
+                </div> {/* End Form Content Div */}
 
-                 {/* Footer Actions */}
-                 <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
+                {/* Footer Actions */}
+                <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
                     <button type="button" onClick={onClose} disabled={isSubmitting} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition disabled:opacity-50">
                         Cancel
                     </button>
                     <button
-                        type="button" // Use type="button"
-                        onClick={handleSubmit} // Trigger submit logic onClick
+                        type="button" 
+                        onClick={handleSubmit} 
                         disabled={isSubmitting}
                         className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[150px]"
                     >
-                         {isSubmitting ? 'Saving...' : 'Save Other'}
+                        {isSubmitting ? <Loader2 size={18} className="animate-spin mr-1" /> : 'Save Other'}
                     </button>
-                 </div>
+                </div>
             </div>
         </div>
     );

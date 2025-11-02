@@ -1,75 +1,118 @@
 import mongoose from 'mongoose';
 
-// --- Base Schema for all Inventory Types (5.1 - 5.4) ---
+// --- Define Reusable Enums ---
+const INVENTORY_GRADE_ENUM = ['Grade A+', 'Grade A', 'Grade B', 'Grade C'];
+const INVENTORY_STATUS_ENUM = ['Available', 'Occupied', 'Under Maintenance'];
+const INVENTORY_TYPES = ['CorporateBuilding', 'ManagedOffice', 'Warehouse', 'RetailMall'];
+
+// =====================================================================
+// --- BASE INVENTORY SCHEMA ---
+// 1. Check if the base 'Inventory' model is already compiled.
+// =====================================================================
+
 const baseInventorySchema = new mongoose.Schema({
-    // Shared Attributes
-    name: { type: String, required: true, trim: true },
-    grade: { type: String },
-    owner_name: { type: String }, 
-    status: { type: String },
-    city: { type: String, required: true },
-    saleable_area: { type: Number },
-    carpet_area: { type: Number },
-    floor: { type: String },
-    terrace: { type: String },
-    rent_per_sqft: { type: Number },
-    cam_per_sqft: { type: Number },
-    no_of_cars: { type: Number },
+    // --- Basic Information ---
+    name: { type: String, required: true, trim: true },
+    grade: { type: String, required: true, enum: INVENTORY_GRADE_ENUM },
+    developer_owner: { type: String, required: true, trim: true }, 
+    status: { type: String, required: true, enum: INVENTORY_STATUS_ENUM },
 
-    // Key Discriminator Field
-    inventory_type: { 
-        type: String, 
-        required: true,
-        enum: ['InventoryCorporateBuilding', 'InventoryManagedOffice', 'InventoryWarehouse', 'InventoryRetailMall']
-    },
+    // --- Contact Information ---
+    contact_no: { type: String, required: true, trim: true },
+    alternate_contact_no: { type: String, trim: true },
+    email_id: { type: String, required: true, unique: true, sparse: true, lowercase: true, trim: true },
 
-    // RBAC & Workflow Fields
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    ownerBossId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    isPending: { type: Boolean, default: false },
+    // --- Location Details ---
+    city: { type: String, required: true, trim: true },
+    location: { type: String, required: true, trim: true },
+    google_location: { type: String, trim: true },
 
-}, { 
-    timestamps: true,
-    discriminatorKey: 'inventory_type' 
+    // --- Agreement Details (Base optional, will be required on discriminators where needed) ---
+    agreement_period_months: { type: Number, min: 1 },
+    lock_in_period_months: { type: Number, min: 0 },
+    no_of_car_parks: { type: Number, min: 0 },
+
+    // --- Discriminator Field ---
+    inventory_type: {
+        type: String,
+        required: true,
+        enum: INVENTORY_TYPES
+    },
+    
+    // --- RBAC & Workflow Fields ---
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    isPending: { type: Boolean, default: false },
+
+}, {
+    timestamps: true,
+    discriminatorKey: 'inventory_type'
 });
 
-// Model Instantiation with Overwrite Check
-// --- CHANGED: Use export const ---
 export const Inventory = mongoose.models.Inventory || mongoose.model('Inventory', baseInventorySchema);
 
-// --- Define Fields Shared by Office/Retail Inventory ---
-const commonOfficeInventoryFields = {
-    height: { type: String }, 
+
+// =====================================================================
+// --- DISCRIMINATOR SCHEMAS ---
+// 2. Define schemas and create discriminators only if they don't exist.
+// =====================================================================
+
+const discriminatorMap = {
+    CorporateBuilding: {
+        saleable_area_sqft: { type: Number, required: true, min: 0 },
+        carpet_area_sqft: { type: Number, required: true, min: 0 },
+        floor: { type: String, required: true, trim: true },
+        height: { type: String, trim: true },
+        terrace: { type: Boolean, default: false },
+        type: { type: String, required: true, trim: true },
+        specification: { type: String, required: true, trim: true },
+        rent_per_sqft: { type: Number, required: true, min: 0 },
+        cam_per_sqft: { type: Number, required: true, min: 0 },
+    },
+    ManagedOffice: {
+        no_of_available_seats: { type: Number, required: true, min: 0 },
+        floor: { type: String, required: true, trim: true },
+        terrace: { type: Boolean, default: false },
+        type: { type: String, required: true, trim: true },
+        specification: { type: String, required: true, trim: true },
+        cost_per_seat: { type: Number, required: true, min: 0 },
+        setup_fees: { type: Number, min: 0 },
+    },
+    Warehouse: {
+        saleable_area_sqft: { type: Number, required: true, min: 0 },
+        carpet_area_sqft: { type: Number, required: true, min: 0 },
+        floor: { type: String, required: true, trim: true },
+        type_of_flooring: { type: String, trim: true },
+        side_height: { type: String, trim: true },
+        centre_height: { type: String, trim: true },
+        canopy: { type: Boolean, default: false },
+        fire_sprinklers: { type: Boolean, default: false },
+        terrace: { type: Boolean, default: false },
+        type: { type: String, required: true, trim: true },
+        specification: { type: String, required: true, trim: true },
+        rent_per_sqft: { type: Number, required: true, min: 0 },
+        cam_per_sqft: { type: Number, required: true, min: 0 },
+    },
+    RetailMall: {
+        saleable_area_sqft: { type: Number, required: true, min: 0 },
+        carpet_area_sqft: { type: Number, required: true, min: 0 },
+        floor: { type: String, required: true, trim: true },
+        height: { type: String, trim: true },
+        frontage: { type: String, trim: true },
+        terrace: { type: Boolean, default: false },
+        type: { type: String, required: true, trim: true },
+        specification: { type: String, required: true, trim: true },
+        rent_per_sqft: { type: Number, required: true, min: 0 },
+        cam_per_sqft: { type: Number, required: true, min: 0 },
+    },
 };
 
-// --- Define Discriminators with Compiler Check ---
-if (!Inventory.discriminators || !Inventory.discriminators.InventoryCorporateBuilding) {
-
-    // 5.1 CORPORATE BUILDINGS INVENTORY
-    // --- FIX: Removed deprecated 3rd argument ---
-    Inventory.discriminator('InventoryCorporateBuilding', new mongoose.Schema({
-        ...commonOfficeInventoryFields,
-    }));
-
-    // 5.2 MANAGED OFFICES INVENTORY
-    // --- FIX: Removed deprecated 3rd argument ---
-    Inventory.discriminator('InventoryManagedOffice', new mongoose.Schema({
-        ...commonOfficeInventoryFields,
-    }));
-
-    // 5.3 WAREHOUSE INVENTORY (Most unique fields)
-    // --- FIX: Removed deprecated 3rd argument ---
-    Inventory.discriminator('InventoryWarehouse', new mongoose.Schema({
-        flooring_size: { type: String },
-        side_height: { type: String },
-        center_height: { type: String },
-        canopy: { type: Boolean, default: false },
-        fire_sprinkler: { type: Boolean, default: false },
-    }));
-
-    // 5.4 RETAIL MALL INVENTORY
-    // --- FIX: Removed deprecated 3rd argument ---
-    Inventory.discriminator('InventoryRetailMall', new mongoose.Schema({
-        ...commonOfficeInventoryFields,
-    }));
+// Loop through the map and create discriminators only if they don't already exist
+for (const [name, schemaDefinition] of Object.entries(discriminatorMap)) {
+    // Check Mongoose's internal list for the discriminator by name
+    if (!Inventory.discriminators || !Inventory.discriminators[name]) {
+        // Also check Mongoose's global registry by full model name
+        if (!mongoose.models[name]) {
+             Inventory.discriminator(name, new mongoose.Schema(schemaDefinition));
+        }
+    }
 }

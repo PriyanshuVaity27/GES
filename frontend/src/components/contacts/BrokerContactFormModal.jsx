@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, User } from 'lucide-react'; // Using User icon for Broker
+import { X, User, Loader2 } from 'lucide-react'; 
 
 // Define API URL
-const API_BASE_URL = 'http://localhost:5000/api/contacts'; // Adjust if needed
+const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
 // --- Reusable FormInput Placeholder ---
 const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, ...props }) => (
@@ -18,17 +18,22 @@ const FormInput = ({ id, label, type = 'text', required = false, children, value
     </div>
 );
 
-// Changed prop name to onSubmitSuccess
 const BrokerContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
     const initialFormData = {
         // Contact Attributes
         first_name: '', last_name: '', designation: '', department: '',
-        contact_no: '', alternate_no: '', email: '', linkedin: '',
-        // Basic/Broker Attributes (Mapped to base schema)
-        company_name: '', // Was broker_name
-        industry: '',     // Mapped from 'type' dropdown
+        contact_no: '', alternate_no: '', email_id: '', linkedin_link: '', 
+        // FIX: Broker Specific Attributes
+        broker_name: '', 
+        broker_type: '', 
+        corporate_office: false, 
+        retail: false, 
+        warehouse: false, 
+        land: false,
+        location_covered: '', 
+        remark: '',
+        // Location
         city: '', location: ''
-        // location_covered and remark removed as they don't exist in base schema
     };
     const [formData, setFormData] = useState(initialFormData);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,17 +53,18 @@ const BrokerContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
 
     const handleInputChange = (e) => {
         setError('');
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-     };
+        const { id, value, type, checked } = e.target;
+        setFormData({ ...formData, [id]: type === 'checkbox' ? checked : value });
+    };
 
     const handleSubmit = async (e) => {
         e?.preventDefault();
         setIsSubmitting(true);
         setError('');
 
-        // Basic frontend validation
-        if (!formData.first_name || !formData.last_name || !formData.contact_no || !formData.email || !formData.company_name || !formData.city) {
-            setError("Please fill in First Name, Last Name, Broker Name/Company, Contact No, Email, and City.");
+        // Basic frontend validation (Broker specific)
+        if (!formData.first_name || !formData.last_name || !formData.contact_no || !formData.email_id || !formData.broker_name || !formData.broker_type || !formData.location_covered || !formData.remark || !formData.city) {
+            setError("Please fill in all required fields marked with *.");
             setIsSubmitting(false);
             return;
         }
@@ -69,9 +75,16 @@ const BrokerContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                 throw new Error('Authentication error. Please log in again.');
             }
 
+            // Reconstruct nested data for submission
+            const { city, location, ...rest } = formData;
             const dataToSend = {
-                ...formData,
-                contact_type: 'Broker' // Explicitly set the type
+                ...rest,
+                // CRITICAL FIX: Use 'type' as discriminator key
+                type: 'Broker', 
+                location_details: {
+                    city: city,
+                    location: location
+                }
             };
 
             const response = await fetch(API_BASE_URL, {
@@ -111,7 +124,7 @@ const BrokerContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                     <button onClick={onClose} disabled={isSubmitting} className="text-white hover:text-red-300 transition disabled:opacity-50" aria-label="Close Form"><X size={24} /></button>
                 </div>
 
-                {/* Form makes body scrollable - Removed onSubmit */}
+                {/* Form makes body scrollable */}
                 <div className="p-6 space-y-6 overflow-y-auto flex-grow">
 
                     {/* Error Message Display */}
@@ -127,53 +140,67 @@ const BrokerContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                             <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} />
                             <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} />
                             <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} />
-                            <FormInput id="email" label="Email ID" type="email" required value={formData.email} onChange={handleInputChange} />
-                            <FormInput id="linkedin" label="LinkedIn Link" value={formData.linkedin} onChange={handleInputChange} placeholder="URL" />
+                            <FormInput id="email_id" label="Email ID" type="email" required value={formData.email_id} onChange={handleInputChange} />
+                            <FormInput id="linkedin_link" label="LinkedIn Link" value={formData.linkedin_link} onChange={handleInputChange} placeholder="URL" />
                         </div>
                     </div>
 
-                    {/* 2. Basic Information */}
+                    {/* 2. Broker Specific Information */}
                     <div className="p-4 rounded-xl border border-green-200 bg-green-50">
-                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Basic Information</h3>
+                        <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Broker Specific Details</h3>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            {/* Changed id/name to company_name */}
-                            <FormInput id="company_name" label="Broker Name / Company" required value={formData.company_name} onChange={handleInputChange} />
-                            {/* Changed id/name to industry */}
-                            <FormInput id="industry" label="Broker Type" type="select" required value={formData.industry} onChange={handleInputChange}>
-                                <option value="">Select Type *</option>
-                                <option value="Corporate Office">Corporate Office</option>
-                                <option value="Retail">Retail</option>
-                                <option value="Warehouse">Warehouse</option>
-                                <option value="Land">Land</option>
-                                <option value="Other">Other</option>
-                            </FormInput>
+                            <FormInput id="broker_name" label="Broker Name / Company" required value={formData.broker_name} onChange={handleInputChange} />
+                            <FormInput id="broker_type" label="Broker Type" required value={formData.broker_type} onChange={handleInputChange} placeholder="E.g., Individual, Firm" />
+                        </div>
+                        <h4 className="text-md font-bold text-green-800 mt-4 mb-2">Property Specialization</h4>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div className="flex items-center space-x-2">
+                                <input id="corporate_office" type="checkbox" checked={formData.corporate_office} onChange={handleInputChange} className="h-4 w-4 text-indigo-600 border-gray-300 rounded" />
+                                <label htmlFor="corporate_office" className="text-sm font-medium text-gray-700">Corporate Office</label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <input id="retail" type="checkbox" checked={formData.retail} onChange={handleInputChange} className="h-4 w-4 text-indigo-600 border-gray-300 rounded" />
+                                <label htmlFor="retail" className="text-sm font-medium text-gray-700">Retail</label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <input id="warehouse" type="checkbox" checked={formData.warehouse} onChange={handleInputChange} className="h-4 w-4 text-indigo-600 border-gray-300 rounded" />
+                                <label htmlFor="warehouse" className="text-sm font-medium text-gray-700">Warehouse</label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <input id="land" type="checkbox" checked={formData.land} onChange={handleInputChange} className="h-4 w-4 text-indigo-600 border-gray-300 rounded" />
+                                <label htmlFor="land" className="text-sm font-medium text-gray-700">Land</label>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                            <FormInput id="location_covered" label="Location/Area Covered" required value={formData.location_covered} onChange={handleInputChange} />
+                            <FormInput id="remark" label="Remark" required value={formData.remark} onChange={handleInputChange} />
                         </div>
                     </div>
 
-                    {/* 3. Location Details */}
+                    {/* 3. Location Details (Base) */}
                     <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50">
                         <h3 className="text-lg font-bold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
-                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} />
-                            <FormInput id="location" label="Location/Area Covered" value={formData.location} onChange={handleInputChange} placeholder="E.g., Central Delhi, Pune Industrial Belt"/>
+                            <FormInput id="location" label="Location/Area" value={formData.location} onChange={handleInputChange} placeholder="E.g., Central Delhi, Pune Industrial Belt"/>
                         </div>
                     </div>
-                 </div> {/* End Form Content Div */}
+                </div> {/* End Form Content Div */}
 
-                 {/* Footer Actions */}
-                 <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
+                {/* Footer Actions */}
+                <div className="flex-shrink-0 flex justify-end gap-3 p-4 border-t bg-gray-50 rounded-b-xl">
                     <button type="button" onClick={onClose} disabled={isSubmitting} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition disabled:opacity-50">
                         Cancel
                     </button>
                     <button
-                        type="button" // Use type="button"
-                        onClick={handleSubmit} // Trigger submit logic onClick
+                        type="button" 
+                        onClick={handleSubmit} 
                         disabled={isSubmitting}
                         className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg shadow hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[150px]"
                     >
-                         {isSubmitting ? 'Saving...' : 'Save Broker'}
+                        {isSubmitting ? <Loader2 size={18} className="animate-spin mr-1" /> : 'Save Broker'}
                     </button>
-                 </div>
+                </div>
             </div>
         </div>
     );

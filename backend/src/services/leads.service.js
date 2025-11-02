@@ -65,24 +65,28 @@ export const getLeadById = async (leadId, user) => { // <-- Added 'export'
 
 
 // U: UPDATE Lead (Integrated Logic)
-export const updateLead = async (leadId, updateData, user) => { // <-- Added 'export'
-    const lead = await Lead.findById(leadId);
 
-    if (!lead) throw new Error('Lead not found.');
+export const updateLead = async (leadId, updateData, user) => {
+    const lead = await Lead.findById(leadId);
+    if (!lead) throw new Error('Lead not found.');
 
-    if (user.role === 'admin') {
-        // Admin updates directly
-        return Lead.findByIdAndUpdate(leadId, updateData, { new: true, runValidators: true });
-    } else {
-        // Employee logic: Only submit request on their own record
-        if (lead.createdBy.toString() !== user._id.toString()) {
-            throw new Error('Permission denied. Employees can only submit update requests for their own records.');
-    }
-        
-        // --- FINAL INTEGRATION: Create Pending Action ---
-        const action = await pendingActionService.createPendingAction('Lead', leadId, 'UPDATE', updateData, user);
-        return { message: 'Update request submitted for Admin approval.', pendingAction: action };
-    }
+    // Important: Ensure lead.createdBy is populated or available
+    // If it's a nested object (populated), access its ID:
+    const creatorId = lead.createdBy._id ? lead.createdBy._id.toString() : lead.createdBy.toString();
+
+    if (user.role === 'admin') {
+        // Admin updates directly
+        return Lead.findByIdAndUpdate(leadId, updateData, { new: true, runValidators: true });
+    } else {
+        // Employee submits a request
+        // FIX: The error happens here if 'user' is undefined.
+        if (creatorId !== user._id.toString()) {
+            throw new Error('Permission denied. Employees can only submit update requests for their own records.');
+        }
+
+        const action = await pendingActionService.createPendingAction('Lead', leadId, 'UPDATE', updateData, user);
+        return { message: 'Update request submitted for Admin approval.', pendingAction: action };
+    }
 };
 
 // D: DELETE Lead (New Function - Integrated Logic)

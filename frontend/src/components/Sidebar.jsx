@@ -11,17 +11,16 @@ const NAV_ITEMS_FULL = [
     // --- SHARED ACCESS ---
     // Note: The 'role' here still defines *minimum* access level
     { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard', role: 'employee' }, // Changed 'user' to 'employee'
-    { name: 'Profile', icon: User, path: '/user-profile', role: 'employee' },          // Changed 'user' to 'employee'
+   // { name: 'Profile', icon: User, path: '/user-profile', role: 'employee' },          // Changed 'user' to 'employee'
     { name: 'Lands/Properties', icon: LandPlot, path: '/lands', role: 'employee' },    // Changed 'user' to 'employee'
     { name: 'Leads', icon: Phone, path: '/leads', role: 'employee' },                   // Changed 'user' to 'employee'
     { name: 'Developers', icon: Code, path: '/developers', role: 'employee' },         // Changed 'user' to 'employee'
     { name: 'Contacts', icon: Users, path: '/contacts', role: 'employee' },             // Changed 'user' to 'employee'
     { name: 'Projects', icon: HardHat, path: '/projects', role: 'employee' },           // Changed 'user' to 'employee'
     { name: 'Inventory', icon: Package, path: '/inventory', role: 'employee' },         // Changed 'user' to 'employee'
-
+     { name: 'Import/Export', icon: FileSpreadsheet, path: '/import-export', role: 'employee' },
     // --- ADMIN ONLY ACCESS ---
     { name: 'Pending Actions', icon: Clock, path: '/pending-actions', role: 'admin' },
-    { name: 'Import/Export', icon: FileSpreadsheet, path: '/import-export', role: 'admin' },
     { name: 'Users', icon: UserIcon, path: '/users', role: 'admin' }, // Changed icon name slightly
 ];
 

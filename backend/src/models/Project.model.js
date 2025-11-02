@@ -1,92 +1,122 @@
 import mongoose from 'mongoose';
 
-// --- Base Schema for all Project Types (4.1 - 4.4) ---
-const baseProjectSchema = new mongoose.Schema({
-    // Common Attributes
-    project_name: { type: String, required: true, trim: true },
-    grade: { type: String },
-    developer_owner: { type: String }, 
-    status: { type: String },
-    contact_no: { type: String },
-    email: { type: String, lowercase: true, sparse: true },
-    city: { type: String, required: true },
-    google_location: { type: String },
+// --- Define Reusable Enums ---
+const PROJECT_GRADE_ENUM = ['Grade A+', 'Grade A', 'Grade B', 'Grade C'];
+const PROJECT_STATUS_ENUM = ['Active', 'Inactive', 'Under Construction'];
 
-    // Key Discriminator Field
-    project_type: { 
-        type: String, 
-        required: true,
-        enum: ['ProjectCorporateOffice', 'ProjectCoworking', 'ProjectWarehouse', 'ProjectMall']
-    },
+// =====================================================================
+// --- BASE PROJECT SCHEMA ---
+// =====================================================================
 
-    // RBAC & Workflow Fields
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    ownerBossId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    isPending: { type: Boolean, default: false },
+// 1. Check if the base 'Project' model is already compiled.
+const Project = mongoose.models.Project || mongoose.model('Project', new mongoose.Schema({
+    // --- Basic Information (Common & Mandatory) ---
+    name: { type: String, required: true, trim: true },
+    grade: {
+        type: String,
+        required: true,
+        enum: PROJECT_GRADE_ENUM
+    },
+    developer_owner: { type: String, required: true, trim: true }, 
+    status: {
+        type: String,
+        required: true,
+        enum: PROJECT_STATUS_ENUM
+    },
 
-}, { 
-    timestamps: true,
-    discriminatorKey: 'project_type' 
-});
+    // --- Contact Information ---
+    contact_no: { type: String, required: true, trim: true },
+    alternate_no: { type: String, trim: true },
+    email: {
+        type: String,
+        required: true,
+        unique: true,
+        sparse: true, 
+        lowercase: true,
+        trim: true
+    },
 
-// Model Instantiation with Overwrite Check
-// --- CHANGED: Use export const ---
-export const Project = mongoose.models.Project || mongoose.model('Project', baseProjectSchema);
+    // --- Location Details (Mandatory) ---
+    city: { type: String, required: true, trim: true },
+    location: { type: String, required: true, trim: true },
+    landmarks: { type: String, trim: true },
+    google_location: { type: String, trim: true },
+    
+    // --- Additional Information ---
+    amenities: { type: String, trim: true },
+    remark: { type: String },
 
-// --- Define Common Fields for specific Project Types ---
-const commonRentalFields = {
-    no_of_floors: { type: Number },
-    floor_plate_size: { type: String },
-    rent_per_sqft: { type: Number },
-    cam_per_sqft: { type: Number },
-    amenities: { type: String },
-    remark: { type: String },
+    // --- Key Discriminator Field ---
+    project_type: {
+        type: String,
+        required: true,
+        enum: ['CorporateBuilding', 'CoworkingSpace', 'Warehouse', 'RetailMall']
+    },
+    
+    // --- RBAC & Workflow Fields ---
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: true,
+    },
+    isPending: { type: Boolean, default: false },
+
+}, {
+    timestamps: true,
+    discriminatorKey: 'project_type'
+}));
+
+// =====================================================================
+// --- DISCRIMINATOR SCHEMAS ---
+// 2. Check for each discriminator in Mongoose's model registry before creation.
+// =====================================================================
+
+const discriminatorMap = {
+    CorporateBuilding: {
+        // Pricing is REQUIRED for Corporate Buildings
+        rent_per_sqft: { type: Number, required: true, min: 0 },
+        cam_per_sqft: { type: Number, required: true, min: 0 },
+        no_of_floors: { type: Number, min: 1 },
+        floor_plate_size: { type: String },
+    },
+    CoworkingSpace: {
+        // Custom Pricing for Coworking (per desk)
+        per_open_desk_cost: { type: Number, required: true, min: 0 },
+        per_dedicated_desk_cost: { type: Number, required: true, min: 0 },
+        setup_fees: { type: Number },
+        no_of_seats: { type: Number, min: 1 },
+        availability_of_seats: { type: String },
+        // Pricing fields from other types are made optional/ignored here
+        rent_per_sqft: { type: Number },
+        cam_per_sqft: { type: Number },
+    },
+    Warehouse: {
+        // Pricing is REQUIRED for Warehouse
+        rent_per_sqft: { type: Number, required: true, min: 0 },
+        cam_per_sqft: { type: Number, required: true, min: 0 },
+        no_of_warehouses: { type: Number, min: 1 },
+        warehouse_size: { type: String },
+    },
+    RetailMall: {
+        // Pricing is REQUIRED for Retail Mall
+        rent_per_sqft: { type: Number, required: true, min: 0 },
+        cam_per_sqft: { type: Number, required: true, min: 0 },
+        total_area: { type: String },
+        efficiency: { type: String },
+        floor_plate_area: { type: String },
+    },
 };
 
-// --- Define Discriminators with Compiler Check ---
-if (!Project.discriminators || !Project.discriminators.ProjectCorporateOffice) {
-
-    // 4.1 CORPORATE OFFICE PROJECT
-    if (!Project.discriminators || !Project.discriminators.ProjectCorporateOffice) {
-        // --- FIX: Removed deprecated 3rd argument ---
-        Project.discriminator('ProjectCorporateOffice', new mongoose.Schema({
-            ...commonRentalFields,
-            corporate_building_name: { type: String, unique: true, sparse: true },
-        }));
-    }
-
-    // 4.2 COWORKING PROJECT
-    if (!Project.discriminators || !Project.discriminators.ProjectCoworking) {
-        // --- FIX: Removed deprecated 3rd argument ---
-        Project.discriminator('ProjectCoworking', new mongoose.Schema({
-            coworking_space_name: { type: String, unique: true, sparse: true },
-            no_of_seats: { type: Number },
-            availability_of_seats: { type: Number },
-         per_open_desk_cost: { type: Number },
-            dedicated_desk_cost: { type: Number },
-            setup_fees: { type: Number },
-            amenities: { type: String },
-            remark: { type: String },
-        }));
-    }
-
-    // 4.3 WAREHOUSE PROJECT
-    if (!Project.discriminators || !Project.discriminators.ProjectWarehouse) {
-        // --- FIX: Removed deprecated 3rd argument ---
-        Project.discriminator('ProjectWarehouse', new mongoose.Schema({
-            ...commonRentalFields,
-            warehouse_name: { type: String, unique: true, sparse: true },
-        }));
-    }
-
-    // 4.4 MALL PROJECT
-    if (!Project.discriminators || !Project.discriminators.ProjectMall) {
-        // --- FIX: Removed deprecated 3rd argument ---
-      Project.discriminator('ProjectMall', new mongoose.Schema({
-            ...commonRentalFields,
-            mall_name: { type: String, unique: true, sparse: true },
-        }));
-    }
+// Loop through the map and create discriminators only if they don't already exist
+for (const [name, schemaDefinition] of Object.entries(discriminatorMap)) {
+    // Check Mongoose's internal list for the discriminator
+    if (!Project.discriminators || !Project.discriminators[name]) {
+        // We must check if the model exists in the global registry as well, 
+        // using the full model name 'Project.Name'
+        if (!mongoose.models[name]) {
+             Project.discriminator(name, new mongoose.Schema(schemaDefinition));
+        }
+    }
 }
 
-// module.exports = { Project }; // <-- REMOVED
+export { Project };

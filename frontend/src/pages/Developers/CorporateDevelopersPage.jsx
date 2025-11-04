@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Search } from 'lucide-react';
+import { Search, Loader2, Edit } from 'lucide-react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 
 // --- IMPORT REQUIRED COMPONENTS ---
@@ -10,57 +10,53 @@ import MoreInfoModal from '../../components/MoreInfoModal';
 
 // API URL (Specific to DeveloperCompany entity)
 const API_BASE_URL = 'http://localhost:5000/api/developers'; 
-const ENTITY_TYPE = 'DevCompanyCorporate'; // Matches your discriminator key
+const ENTITY_TYPE = 'Corporate'; // CRITICAL: Matches Mongoose discriminator key 'Corporate'
 
-// --- Component Definition ---
 const CorporateDevelopersPage = () => {
+    // CRITICAL FIX: Destructure required context keys, including the new helper
     const outletContext = useOutletContext() || {};
-    const { refreshKey, triggerRefresh } = outletContext;
+    const { refreshKey, triggerRefresh, fetchCounts, authenticatedFetch, masterIsLoading } = outletContext;
     const navigate = useNavigate(); 
 
     const [searchTerm, setSearchTerm] = useState('');
     const [companies, setCompanies] = useState([]); 
+    // Use masterIsLoading to avoid redundant loading, but maintain local state for initial/refresh load
     const [isLoading, setIsLoading] = useState(true); 
     const [infoModal, setInfoModal] = useState({ isOpen: false, data: null });
 
-    // --- Fetch Corporate Developer Companies ---
+    // --- Fetch Corporate Developer Companies (Using authenticatedFetch) ---
     const fetchCorporateDevelopers = useCallback(async () => {
         setIsLoading(true); 
         console.log("Fetching Corporate Developer Companies..."); 
         try {
-            const token = localStorage.getItem('userToken');
-            
-            // API Call: GET /api/developers?type=DevCompanyCorporate
-            const response = await fetch(`${API_BASE_URL}?type=${ENTITY_TYPE}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
+            if (!authenticatedFetch) return;
 
-            if (!response.ok) {
-                const errData = await response.json();
-                throw new Error(errData.message || 'Failed to fetch corporate developers.');
-            }
+            // API Call: GET /api/developers?type=Corporate
+            const data = await authenticatedFetch(`${API_BASE_URL}?type=${ENTITY_TYPE}`);
             
-            const data = await response.json();
             setCompanies(data);
 
         } catch (error) {
             console.error("Error fetching corporate developers:", error);
+            // Error handling should be managed by the Master Page's error state
         } finally {
             setIsLoading(false);
         }
-    }, []);
+    }, [authenticatedFetch]); // Dependency on the context function
 
     // --- Data Fetch Effect: Re-runs on mount and when refreshKey changes ---
     useEffect(() => {
-        fetchCorporateDevelopers(); 
-    }, [fetchCorporateDevelopers, refreshKey]); 
+        // Only run if the helper is available
+        if (authenticatedFetch) {
+             fetchCorporateDevelopers(); 
+        }
+    }, [fetchCorporateDevelopers, refreshKey, authenticatedFetch]); 
 
     // --- Handle Import Completion (Triggers re-fetch) ---
     const handleImport = (importedData) => {
-        // This should trigger an API call to a bulk-create endpoint
-        console.log("Data to import:", importedData);
-        alert(`Successfully parsed ${importedData.length} corporate developer companies!`);
-        fetchCorporateDevelopers(); // Re-fetch data after successful import
+        alert(`Successfully parsed ${importedData.length} corporate developer companies! Re-fetching data.`);
+        fetchCorporateDevelopers(); 
+        if (fetchCounts) fetchCounts(); 
     };
 
     // --- Handle Deletion (Accounts for Admin 200 vs Employee 202) ---
@@ -69,29 +65,39 @@ const CorporateDevelopersPage = () => {
             return;
         }
         try {
-            const token = localStorage.getItem('userToken');
+            if (!authenticatedFetch) return;
+            
+            // authenticatedFetch will throw an error if the status is not ok (e.g., 403, 404, 500)
             const response = await fetch(`${API_BASE_URL}/${companyId}`, {
                 method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` }
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('userToken')}` }
             });
 
-            if (!response.ok && response.status !== 202) {
-                const errData = await response.json();
-                throw new Error(errData.message || 'Failed to delete company.');
+            // CRITICAL FIX: Handle the successful 202 (Pending) status
+            const isPending = response.status === 202;
+            const result = await response.json();
+            
+            if (!response.ok && !isPending) {
+                // If it's a 4xx or 5xx that wasn't caught by a general fetch helper
+                throw new Error(result.message || 'Failed to delete company.');
             }
 
-            const result = await response.json();
-            alert(result.message); 
+            alert(isPending ? result.message : 'Company deleted successfully.'); 
             fetchCorporateDevelopers(); // Re-fetch to update the list
-            if (triggerRefresh) triggerRefresh(); 
+            if (fetchCounts) fetchCounts(); // Refresh master counts
 
         } catch (error) {
             console.error("Error deleting company:", error);
-            alert("Error deleting company: " + error.message);
+            alert("Error deleting company: " + (error.message || "An unknown error occurred."));
         }
     };
 
-    // --- Filtering Logic ---
+    // --- Handle Edit Navigation ---
+    const handleEdit = (row) => {
+        navigate(`/developers/edit-corporate/${row._id}`);
+    };
+
+    // --- Filtering Logic (Unchanged) ---
     const filteredCompanies = companies.filter(company =>
         (company.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (company.email_id || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -106,21 +112,21 @@ const CorporateDevelopersPage = () => {
         { key: 'grade', label: 'Grade' },
         { key: 'no_of_buildings', label: 'Bldgs Count' }, // Specific to CorporateDev
         { key: 'head_office_city', label: 'City' },
-        { key: 'isPending', label: 'Status', render: (row) => 
-            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.isPending ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
-                {row.isPending ? 'Pending Admin' : 'Active'}
+        { key: 'is_pending', label: 'Status', render: (row) => // CRITICAL FIX: Use is_pending field
+            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.is_pending ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
+                {row.is_pending ? 'Pending Admin' : 'Active'}
             </span>
         },
     ];
 
-    if (isLoading && companies.length === 0) return <div className="p-6 text-center">Loading corporate developer companies...</div>;
+    if ((isLoading || masterIsLoading) && companies.length === 0) return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin mr-3" size={32} /> <p>Loading corporate developer companies...</p></div>;
 
     return (
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 sm:space-y-6">
             <div className="bg-gradient-to-r from-teal-50 to-cyan-50 p-4 sm:p-6 rounded-xl border border-teal-200">
                 <div className="mb-4">
                     <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-1 sm:mb-2">Corporate Developers</h2>
-                    <p className="text-xs sm:text-sm text-gray-600">List of corporate building developers ({ENTITY_TYPE})</p>
+                    <p className="text-xs sm:text-sm text-gray-600">List of corporate building developers (Type: {ENTITY_TYPE})</p>
                 </div>
                 <ExcelToolbar
                     schemaKey="developers_corporate" 
@@ -153,8 +159,7 @@ const CorporateDevelopersPage = () => {
                 columns={columns}
                 rowKey="_id" 
                 onView={(row) => setInfoModal({ isOpen: true, data: row })}
-                // --- THIS LINE IS NOW CORRECT ---
-                onEdit={(row) => navigate(`/developers/edit-corporate/${row._id}`)} 
+                onEdit={handleEdit} 
                 onDelete={(row) => handleDelete(row._id, row.name)}
             />
 

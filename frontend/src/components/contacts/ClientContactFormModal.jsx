@@ -4,7 +4,7 @@ import { X, Users, Loader2 } from 'lucide-react';
 // Define API URL
 const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
-// --- Reusable FormInput Component ---
+// --- Reusable FormInput Component (Remains unchanged) ---
 const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, ...props }) => (
     <div className="space-y-1">
       <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
@@ -20,10 +20,10 @@ const FormInput = ({ id, label, type = 'text', required = false, children, value
 
 
 const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
-    // Initial state based on Client Contact schema
+    // Initial state based on Client Contact schema (using snake_case)
     const initialFormData = {
         first_name: '', last_name: '', designation: '', department: '',
-        contact_no: '', alternate_no: '', email_id: '', linkedin_link: '', // FIX: Use email_id, linkedin_link to match schema
+        contact_no: '', alternate_no: '', email_id: '', linkedin_link: '', 
         company_name: '', industry: '', city: '', location: ''
     };
     const [formData, setFormData] = useState(initialFormData);
@@ -44,7 +44,7 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
 
     const handleInputChange = (e) => {
         setError('');
-        setFormData({ ...formData, [e.target.id]: e.target.value }); // FIX: Use e.target.id or name consistently
+        setFormData({ ...formData, [e.target.id]: e.target.value });
     };
 
     const handleSubmit = async (e) => {
@@ -56,14 +56,14 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
             const token = localStorage.getItem('userToken');
             if (!token) throw new Error('Authentication error. Please log in again.');
 
-            // Reconstruct nested location data for submission
+            // CRITICAL FIX: Reconstruct nested location data AND add discriminator type
             const { city, location, ...rest } = formData;
             const dataToSend = {
                 ...rest,
                 // CRITICAL FIX: Use 'type' as discriminator key
                 type: 'Client', 
                 location_details: {
-                    city: city,
+                    city: city, // Required in schema
                     location: location
                 }
             };
@@ -80,10 +80,11 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
             const result = await response.json();
 
             if (!response.ok) {
+                 // The backend's controller will return a 400 with a message on validation error
                 throw new Error(result.message || 'Failed to create client contact due to validation issues.');
             }
 
-            onSubmitSuccess(result.contact); 
+            onSubmitSuccess(result.contact); // Triggers master page to close and refresh data
             console.log('Client contact created successfully:', result.contact); 
             onClose(); 
 
@@ -99,7 +100,7 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
         <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm z-50 flex justify-center items-center p-4 sm:p-6">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
 
-                {/* Header */}
+                {/* Header (Unchanged) */}
                 <div className="flex-shrink-0 bg-indigo-600 p-4 rounded-t-xl text-white flex justify-between items-center">
                     <h2 className="text-xl font-bold flex items-center"><Users size={20} className="mr-3" /> Add Client Contact</h2>
                     <button onClick={onClose} disabled={isSubmitting} className="text-white hover:text-red-300 transition disabled:opacity-50" aria-label="Close Form"><X size={24} /></button>
@@ -127,7 +128,7 @@ const ClientContactFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                             </div>
                         </div>
 
-                        {/* 2. Basic Information (Client Specific) */}
+                        {/* 2. Client Specific Information */}
                         <div className="p-4 rounded-xl border border-green-200 bg-green-50">
                             <h3 className="text-lg font-bold text-green-800 border-b pb-2 mb-4">Client Specific Information</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

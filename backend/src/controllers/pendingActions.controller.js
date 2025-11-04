@@ -1,14 +1,10 @@
-// server/src/controllers/pendingAction.controller.js
-// FIX: Convert to ES Module imports
 import * as pendingActionService from '../services/pendingAction.service.js';
-// ASSUMPTION: 'admin' middleware is imported and exported as a named export
-import { admin } from '../middlewares/role.middleware.js'; 
 
-// @desc    GET All PENDING Actions (Filtered by RBAC)
-// @route   GET /api/pending-actions
-// @access  Private
+// @desc    GET All PENDING Actions (Filtered by RBAC)
+// @route   GET /api/pending-actions
 export const getPendingActions = async (req, res, next) => {
     try {
+        // Service handles role-based filtering (Admin sees all, Employee sees own)
         const actions = await pendingActionService.getAllPendingActions(req.user);
         res.status(200).json(actions);
     } catch (error) {
@@ -16,28 +12,32 @@ export const getPendingActions = async (req, res, next) => {
     }
 };
 
-// @desc    ADMIN: Approve a pending action and execute the change
-// @route   POST /api/pending-actions/:id/approve
-// @access  Private/Admin
+// @desc    ADMIN: Approve a pending action and execute the change
+// @route   POST /api/pending-actions/:id/approve
 export const approveAction = async (req, res, next) => {
     try {
         const updatedAction = await pendingActionService.updatePendingActionStatus(
             req.params.id, 
             'APPROVED', 
-            req.user
+            req.user // Passed to service for final role confirmation
         );
+        
+        // Success response
         res.status(200).json({ 
-            message: `Action ${updatedAction.action_type} for ${updatedAction.related_to} approved and executed.`,
+            message: `Action ${updatedAction.action_type} on ${updatedAction.related_to} approved and executed.`,
             action: updatedAction
         });
     } catch (error) {
+        // Handle 403 (Permission denied) or 404 (Not found) errors from the service
+        if (error.status) {
+            return res.status(error.status).json({ message: error.message });
+        }
         next(error);
     }
 };
 
-// @desc    ADMIN: Reject a pending action
-// @route   POST /api/pending-actions/:id/reject
-// @access  Private/Admin
+// @desc    ADMIN: Reject a pending action
+// @route   POST /api/pending-actions/:id/reject
 export const rejectAction = async (req, res, next) => {
     try {
         const updatedAction = await pendingActionService.updatePendingActionStatus(
@@ -45,15 +45,16 @@ export const rejectAction = async (req, res, next) => {
             'REJECTED', 
             req.user
         );
+        
+        // Success response
         res.status(200).json({ 
-            message: `Action ${updatedAction.action_type} for ${updatedAction.related_to} rejected.`,
+            message: `Action ${updatedAction.action_type} on ${updatedAction.related_to} rejected.`,
             action: updatedAction
         });
     } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({ message: error.message });
+        }
         next(error);
     }
 };
-
-// FIX: Export controllers as named exports for ES Modules
-// Note: The 'admin' middleware should be applied in the router, not exported here.
-// module.exports = { getPendingActions, approveAction, rejectAction }; <-- REMOVED

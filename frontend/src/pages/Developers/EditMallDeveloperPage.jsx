@@ -146,8 +146,10 @@ const EditMallDeveloperPage = () => {
                                 <FormInput id="name" label="Company Name *" type="text" onChange={handleInputChange} required value={formData.name} isSubmitting={isSubmitting} />
                                 <FormInput id="grade" label="Grade *" type="select" onChange={handleInputChange} required value={formData.grade} isSubmitting={isSubmitting}>
                                     <option value="">Select Grade</option>
-                                    <option value="A Grade">A Grade</option>
-                                    <option value="B Grade">B Grade</option>
+                                       <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                <option value="Grade C">Grade C</option>
+                                <option value="Grade D">Grade D</option>
                                 </FormInput>
                                 <FormInput id="common_contact" label="Primary Contact Name *" type="text" onChange={handleInputChange} required value={formData.common_contact} isSubmitting={isSubmitting} />
                                 <FormInput id="email_id" label="Email ID *" type="email" onChange={handleInputChange} required value={formData.email_id} isSubmitting={isSubmitting} />

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Edit, Trash2, Info } from 'lucide-react';
-import { useOutletContext, useNavigate } from 'react-router-dom'; 
+import { useOutletContext, useNavigate } from 'react-router-dom'; // ⬅️ useNavigate is imported
 
 // Import actual components (assuming paths are correct)
 import ExcelToolbar from '../../components/ExcelToolbar.jsx';
@@ -12,15 +12,18 @@ import MoreInfoModal from '../../components/MoreInfoModal.jsx';
 const API_BASE_URL = 'http://localhost:5000/api/contacts'; 
 
 const DeveloperContactsPage = () => {
-    const navigate = useNavigate(); 
+    const navigate = useNavigate(); // ⬅️ Initialized useNavigate
     const [searchTerm, setSearchTerm] = useState('');
     const [contacts, setContacts] = useState([]); 
     const [isLoading, setIsLoading] = useState(true); 
     const [infoModal, setInfoModal] = useState({ isOpen: false, data: null });
-    const { refreshKey } = useOutletContext(); 
+    
+    // Get refreshKey and fetchCounts from context (if available)
+    const outletContext = useOutletContext() || {};
+    const { refreshKey, fetchCounts } = outletContext; 
 
-    // --- Fetch Developer Contacts ---
-    const fetchDeveloperContacts = async () => { 
+    // --- Fetch Developer Contacts (Wrapped in useCallback) ---
+    const fetchDeveloperContacts = useCallback(async () => { 
         if (contacts.length === 0) {
             setIsLoading(true);
         }
@@ -41,17 +44,17 @@ const DeveloperContactsPage = () => {
         } finally {
             setIsLoading(false); 
         }
-    };
+    }, [contacts.length]); // contacts.length added to prevent infinite loop/stale data warning
 
     // --- EFFECT ---
     useEffect(() => {
         fetchDeveloperContacts(); 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [refreshKey]); 
+    }, [fetchDeveloperContacts, refreshKey]); // ⬅️ fetchDeveloperContacts included in dependencies
 
     const handleImport = (result) => {
         alert(`Successfully imported ${result.rowCount} developer contacts!`);
         fetchDeveloperContacts(); // Re-fetch contacts after import to show new data
+        if (fetchCounts) fetchCounts(); // Update master counts
     };
 
     // --- Handle Deletion ---
@@ -75,36 +78,37 @@ const DeveloperContactsPage = () => {
             alert(result.message); 
 
             fetchDeveloperContacts();
+            if (fetchCounts) fetchCounts(); // Update master counts
         } catch (error) {
             console.error("Error deleting contact:", error);
             alert("Error deleting contact: " + error.message);
         }
     };
 
-    // --- Handle Edit (NAVIGATES TO EDIT PAGE) ---
+    // 🎯 CRITICAL FIX: Implement Edit using nested navigation
     const handleEdit = (rowToEdit) => { 
-        // Route path assumed to be /contacts/edit-developer/:id
-        navigate(`/contacts/edit-developer/${rowToEdit._id}`); 
+        // Navigate to: /contacts/developer/edit/:id
+        navigate(`/contacts/developer/edit/${rowToEdit._id}`); 
     };
 
 
     const filteredContacts = contacts.filter(contact =>
         (contact.first_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (contact.last_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        // FIX: Using developer_name from Mongoose Discriminator
-        (contact.developer_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
-        (contact.email_id || '').toLowerCase().includes(searchTerm.toLowerCase()) // FIX: Using email_id from schema
+        // Filtering by Developer Company Name (assuming the field exists)
+        (contact.developer_company_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (contact.email_id || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     const columns = [
-        { key: 'developer_name', label: 'Company Name' }, // FIX: Used developer_name
-        { key: 'developer_type', label: 'Developer Type' }, // FIX: Added developer_type
+        { key: 'developer_company_name', label: 'Company Name' }, // Using developer_company_name from Edit page
+        { key: 'developer_type', label: 'Developer Type' }, 
         { key: 'first_name', label: 'First Name' },
         { key: 'last_name', label: 'Last Name' },
         { key: 'designation', label: 'Designation' },
         { key: 'contact_no', label: 'Contact' },
-        { key: 'email_id', label: 'Email' }, // FIX: Used email_id
-        { key: 'location_details.city', label: 'City' } // FIX: Used nested field
+        { key: 'email_id', label: 'Email' }, 
+        { key: 'location_details.city', label: 'City' } 
     ];
 
     if (isLoading && contacts.length === 0) return <div className="p-6 text-center">Loading developer contacts...</div>;
@@ -150,7 +154,7 @@ const DeveloperContactsPage = () => {
                 columns={columns}
                 rowKey="_id" 
                 onView={(row) => setInfoModal({ isOpen: true, data: row })}
-                onEdit={handleEdit} 
+                onEdit={handleEdit} // ⬅️ Navigation is now correct
                 onDelete={(row) => handleDelete(row._id, `${row.first_name} ${row.last_name}`)}
             />
 

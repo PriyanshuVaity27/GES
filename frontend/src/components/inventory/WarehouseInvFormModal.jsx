@@ -108,9 +108,10 @@ const WarehouseInvFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminator
                                 <FormInput id="name" label="Name" required value={formData.name} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange} disabled={isSubmitting}>
                                     <option value="">Select Grade *</option>
-                                    <option value="A+">Grade A+</option>
-                                    <option value="A">Grade A</option>
-                                    <option value="B">Grade B</option>
+                                    <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                    <option value="Grade C">Grade C</option>
+                                    <option value="Grade D">Grade D</option>
                                 </FormInput>
                                 <FormInput id="owner_name" label="Warehouse Developer / Owner Name" required value={formData.owner_name} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="status" label="Status" type="select" required value={formData.status} onChange={handleInputChange} disabled={isSubmitting}>

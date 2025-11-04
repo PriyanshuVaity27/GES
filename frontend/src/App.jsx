@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
 // --- LAYOUTS ---
-// FIX: Removed .jsx extensions from imports
 import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
 
@@ -124,6 +123,7 @@ function App() {
                 <Route element={<ProtectedRoute requiredRole="employee"><MainLayout /></ProtectedRoute>}>
                     
                     {/* Core */}
+                    <Route path="/" element={<Navigate to="/dashboard" replace />} /> {/* Redirect root to dashboard */}
                     <Route path="/dashboard" element={<MainDashboard />} />
                     <Route path="/user-profile" element={<UserProfilePage />} />
                     <Route path="/pending-actions" element={<PendingActionsPage />} />
@@ -145,22 +145,34 @@ function App() {
                     </Route>
 
                     {/* Contacts (MASTER PAGE) */}
+                    {/* CRITICAL FIX: Nesting the EDIT routes under the list routes (e.g., client/edit/:id) 
+                       is the standard pattern for nested master/detail views. */}
                     <Route path="/contacts" element={<ContactsMasterPage />}>
                         <Route index element={<Navigate to="client" replace />} />
-                        {/* List Views */}
-                        <Route path="client" element={<ClientContactsPage />} />
-                        <Route path="developer" element={<DeveloperContactsPage />} />
-                        <Route path="individual-owner" element={<IndividualOwnerContactsPage />} />
-                        <Route path="broker" element={<BrokerContactsPage />} />
-                        <Route path="others" element={<OthersContactsPage />} />
                         
-                        {/* --- EDIT ROUTES --- */}
-                        <Route path="edit-client/:id" element={<EditClientContactPage />} />
-                        <Route path="edit-developer/:id" element={<EditDeveloperContactPage />} />
-                        <Route path="edit-individual-owner/:id" element={<EditIndividualOwnerContactPage />} />
-                        <Route path="edit-broker/:id" element={<EditBrokerContactPage />} />
-                        <Route path="edit-others/:id" element={<EditOthersContactPage />} />
+                        {/* List Views and Nested Edit Routes */}
+                        {/* Client Contacts */}
+                        <Route path="client" element={<ClientContactsPage />} />
+                        <Route path="client/edit/:id" element={<EditClientContactPage />} /> 
+                        
+                        {/* Developer Contacts */}
+                        <Route path="developer" element={<DeveloperContactsPage />} />
+                        <Route path="developer/edit/:id" element={<EditDeveloperContactPage />} />
+                        
+                        {/* Individual Owner Contacts */}
+                        <Route path="individual-owner" element={<IndividualOwnerContactsPage />} />
+                        <Route path="individual-owner/edit/:id" element={<EditIndividualOwnerContactPage />} />
+                        
+                        {/* Broker Contacts */}
+                        <Route path="broker" element={<BrokerContactsPage />} />
+                        <Route path="broker/edit/:id" element={<EditBrokerContactPage />} />
+                        
+                        {/* Others Contacts */}
+                        <Route path="others" element={<OthersContactsPage />} />
+                        <Route path="others/edit/:id" element={<EditOthersContactPage />} />
+
                     </Route>
+                    {/* End Contacts Routes */}
 
                     {/* Developers */}
                     <Route path="/developers" element={<DevelopersMasterPage />}>
@@ -210,7 +222,8 @@ function App() {
                 </Route>
 
                 {/* ======================= 3. FALLBACK/REDIRECTS ======================= */}
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                {/* The root path "/" redirect is moved inside the ProtectedRoute to ensure 
+                   unauthenticated users land on /login. */}
                 <Route path="*" element={
                     <div className='flex items-center justify-center h-screen'>
                         <h1 className='text-2xl font-semibold text-gray-700'>404 | Page Not Found</h1>

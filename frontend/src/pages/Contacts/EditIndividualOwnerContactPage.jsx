@@ -1,61 +1,93 @@
+// client/src/pages/EditIndividualOwnerContactPage.jsx
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Loader2, Save, X, User } from 'lucide-react';
+import { Loader2, Save, X, User as UserIcon, ArrowLeft } from 'lucide-react';
+import axios from 'axios'; 
+
+// Use the proxy /api prefix
+const API_BASE_URL = '/api/contacts'; 
+const CONTACT_TYPE_DISCRIMINATOR = 'IndividualOwner'; // The correct discriminator tag
+
+// Shared UI Styles (assumed defined correctly)
+const inputClass = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed";
+const selectClass = inputClass;
+const labelClass = "block text-sm font-medium text-gray-700";
+
+
+// --- Custom FormInput Component (Used for rendering inputs) ---
+const FormInput = ({ id, label, required = false, value, onChange, type = 'text', disabled, children, ...props }) => {
+    const isSelect = type === 'select';
+    
+    return (
+        <div className="space-y-1">
+            <label htmlFor={id} className={labelClass}>
+                {label} {required && <span className="text-red-500">*</span>}
+            </label>
+            {isSelect ? (
+                <select id={id} name={id} value={value || ''} onChange={onChange} required={required} disabled={disabled} className={selectClass} {...props}>
+                    {children}
+                </select>
+            ) : (
+                <input 
+                    id={id} name={id} type={type} onChange={onChange} required={required} disabled={disabled}
+                    value={value || (type === 'number' ? '' : '')} 
+                    className={inputClass} 
+                    {...props} 
+                />
+            )}
+        </div>
+    );
+};
+
 
 const EditIndividualOwnerContactPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [formData, setFormData] = useState({
-        first_name: '',
-        last_name: '',
-        designation: '',
-        department: '',
-        contact_no: '',
-        alternate_no: '',
-        email_id: '',
-        linkedin_link: '',
-        // Owner specific fields
-        individual_owner_name: '', 
+    
+    // Initial state matching the FLAT schema fields and correct names
+    const initialFormData = {
+        first_name: '', last_name: '', designation: '', department: '',
+        contact_no: '', alternate_no: '', email: '', linkedin: '', 
+        company_name: '', industry: '', 
+        city: '', location: '', // FLAT location fields
+        
+        // Owner Specific Field
         owner_type: '', 
-        owner_dept_designation: '', 
-        // Nested fields (pulled out for easy form input)
-        city: '',
-        location: '', 
-        type: 'Individual Owner'
-    });
+        
+        // Audit/Flow Fields
+        contact_type: CONTACT_TYPE_DISCRIMINATOR,
+        is_pending: false, 
+    };
+
+    const [formData, setFormData] = useState(initialFormData);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Common input styling class
-    const inputClass = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm disabled:bg-gray-50 disabled:cursor-not-allowed";
-    const labelClass = "block text-sm font-medium text-gray-700";
-
+    // --- Data Fetching (GET /api/contacts/:id) ---
     useEffect(() => {
         const fetchContact = async () => {
             try {
                 setLoading(true);
-                setError(null);
-                const token = localStorage.getItem('userToken');
-                const response = await fetch(`/api/contacts/${id}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (!response.ok) {
-                    const errData = await response.json();
-                    throw new Error(errData.message || 'Failed to fetch contact details.');
-                }
-                const data = await response.json();
+                // Rely on Axios client interceptor for JWT token
+                const response = await axios.get(`${API_BASE_URL}/${id}`);
+                const data = response.data;
                 
-                // Map nested data to flat state for form inputs
+                // Map fetched data to clean, flat form state
                 setFormData({
+                    ...initialFormData,
                     ...data,
-                    city: data.location_details?.city || '',
-                    location: data.location_details?.location || '',
-                    type: data.type || 'Individual Owner' 
+                    // FIX: Ensure correct schema field names are mapped
+                    email: data.email || '',
+                    linkedin: data.linkedin || '',
+                    is_pending: data.is_pending || false, 
                 });
+                
             } catch (err) {
-                setError(err.message);
+                const errorMessage = err.response?.data?.message || err.message || 'Failed to fetch contact details.';
+                setError(errorMessage);
             } finally {
                 setLoading(false);
             }
@@ -63,60 +95,65 @@ const EditIndividualOwnerContactPage = () => {
         fetchContact();
     }, [id]);
 
+    // Handles input changes (simple flat structure)
     const handleInputChange = (e) => {
         const { id, value } = e.target;
+        // FIX: No need for nested handling, update flat state directly
         setFormData(prev => ({ ...prev, [id]: value }));
     };
 
+    // --- Form Submission (PUT /api/contacts/:id) ---
     const handleSubmit = async (e) => {
         e.preventDefault();
         setIsSubmitting(true);
         setError(null);
 
-        // Reconstruct nested location data for submission
-        const { city, location, ...rest } = formData;
-        const dataToSend = {
-            ...rest,
-            location_details: {
-                city: city,
-                location: location
-            },
-            type: 'Individual Owner'
-        };
-
+        const dataToSend = { ...formData };
+        // Remove immutable fields
+        delete dataToSend.is_pending;
+        delete dataToSend._id; 
+        
         try {
-            const token = localStorage.getItem('userToken');
-            const response = await fetch(`/api/contacts/${id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(dataToSend) 
-            });
-
-            const result = await response.json();
-            if (!response.ok) {
-                throw new Error(result.message || 'Failed to update contact.');
-            }
-
-            if (response.status === 202) {
-                alert('Update request submitted for approval.');
+            const response = await axios.put(`${API_BASE_URL}/${id}`, dataToSend);
+            
+            let message = '';
+            if (response.status === 202) { 
+                message = 'Success! Update request submitted for approval.';
+            } else if (response.status === 200) {
+                message = 'Individual Owner Contact updated successfully!';
             } else {
-                alert('Contact updated successfully!');
+                throw new Error(response.data?.message || 'Failed to update contact.');
             }
             
-            navigate('/contacts/individual-owner'); 
+            alert(message);
+            // Navigate back to the individual-owner list
+            navigate(`/contacts/${CONTACT_TYPE_DISCRIMINATOR}`, { replace: true }); 
 
         } catch (err) {
-            setError(err.message);
+            const errorMessage = err.response?.data?.message || err.message || 'An unknown error occurred.';
+            setError(errorMessage);
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    // --- Render Logic ---
+    const disableForm = isSubmitting || formData.is_pending;
+
     if (loading) {
-        return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin" size={48} /></div>;
+        return <div className="flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin text-indigo-600" /> <span className="ml-3 text-lg text-indigo-600">Loading Owner contact...</span></div>;
+    }
+
+    if (error && !loading) {
+        return (
+            <div className="p-6 bg-red-100 rounded-xl border border-red-400 text-red-700 text-center">
+                <h3 className="font-bold text-xl mb-2">Access Error</h3>
+                <p>{error}</p>
+                <button onClick={() => navigate(-1)} className="mt-4 text-sm font-semibold flex items-center mx-auto text-red-700 hover:text-red-900">
+                    <ArrowLeft size={16} className="mr-1" /> Go Back
+                </button>
+            </div>
+        );
     }
 
     return (
@@ -124,104 +161,65 @@ const EditIndividualOwnerContactPage = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="p-6 bg-white rounded-xl shadow-lg border border-gray-200"
+            className="max-w-4xl mx-auto p-6 bg-white rounded-xl shadow-2xl border border-gray-200"
         >
-            <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center">
-                <User className="mr-3" /> Edit Individual Owner Contact
+            <button onClick={() => navigate('/contacts/IndividualOwner')} className="mb-4 text-sm font-semibold flex items-center text-indigo-600 hover:text-indigo-800">
+                <ArrowLeft size={16} className="mr-1" /> Back to Owner List
+            </button>
+            <h2 className="text-2xl font-bold text-slate-800 mb-2 flex items-center">
+                <UserIcon className="mr-3 text-indigo-600" /> Edit Individual Owner Contact
             </h2>
+            
+            {formData.is_pending && (
+                <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-2 rounded-lg relative mb-4">
+                    <p className="text-sm font-medium">This contact is currently **locked** and pending Admin approval for an earlier request.</p>
+                </div>
+            )}
+            
+            {error && ( /* ... Error display ... */)}
 
             <form onSubmit={handleSubmit}>
-                {error && (
-                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
-                        <strong className="font-bold">Error: </strong>
-                        <span className="block sm:inline">{error}</span>
-                    </div>
-                )}
-
                 <div className="space-y-6">
-                    {/* Section 1: Contact Information */}
-                    <div className="p-4 rounded-lg border border-gray-200">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-4">Contact Information</h3>
+                    
+                    {/* Section 1: Contact Information (Base Fields) */}
+                    <div className="p-4 rounded-lg border border-blue-200 bg-blue-50">
+                        <h3 className="text-lg font-semibold text-blue-800 border-b pb-2 mb-4">Contact Information</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="first_name" className={labelClass}>First Name *</label>
-                                <input id="first_name" type="text" required value={formData.first_name} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="last_name" className={labelClass}>Last Name *</label>
-                                <input id="last_name" type="text" required value={formData.last_name} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="designation" className={labelClass}>Designation</label>
-                                <input id="designation" type="text" value={formData.designation} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="department" className={labelClass}>Department</label>
-                                <input id="department" type="text" value={formData.department} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="contact_no" className={labelClass}>Contact No. *</label>
-                                <input id="contact_no" type="tel" required value={formData.contact_no} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="alternate_no" className={labelClass}>Alternate No.</label>
-                                <input id="alternate_no" type="tel" value={formData.alternate_no} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="email_id" className={labelClass}>Email ID *</label>
-                                <input id="email_id" type="email" required value={formData.email_id} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="linkedin_link" className={labelClass}>LinkedIn Link</label>
-                                <input id="linkedin_link" type="url" value={formData.linkedin_link} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
+                            <FormInput id="first_name" label="First Name" required value={formData.first_name} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="last_name" label="Last Name" required value={formData.last_name} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="designation" label="Designation" value={formData.designation} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="email" label="Email" type="email" required value={formData.email} onChange={handleInputChange} disabled={disableForm} /> 
+                            <FormInput id="linkedin" label="LinkedIn Link" type="url" value={formData.linkedin} onChange={handleInputChange} disabled={disableForm} /> 
                         </div>
                     </div>
 
-                    {/* Section 2: Basic Information (Owner Specific) */}
-                    <div className="p-4 rounded-lg border border-gray-200">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-4">Owner Specific Details</h3>
+                    {/* Section 2: Owner Specific Information */}
+                    <div className="p-4 rounded-lg border border-green-200 bg-green-50">
+                        <h3 className="text-lg font-semibold text-green-800 border-b pb-2 mb-4">Owner Specific Details</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             
-                            <div className="space-y-1">
-                                <label htmlFor="individual_owner_name" className={labelClass}>Owner Name *</label>
-                                <input id="individual_owner_name" type="text" required value={formData.individual_owner_name} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="owner_type" className={labelClass}>Owner Type *</label>
-                                <input id="owner_type" type="text" required value={formData.owner_type} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="owner_dept_designation" className={labelClass}>Department / Designation *</label>
-                                <input id="owner_dept_designation" type="text" required value={formData.owner_dept_designation} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
+                            <FormInput id="owner_type" label="Owner Type" type="select" required value={formData.owner_type} onChange={handleInputChange} disabled={disableForm}>
+                                <option value="Proprietor">Proprietor</option>
+                                <option value="Director">Director</option>
+                                <option value="Family">Family</option>
+                                <option value="Trust">Trust</option>
+                            </FormInput>
+
+                            {/* Additional base schema fields used here */}
+                            <FormInput id="company_name" label="Company Name" value={formData.company_name} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="industry" label="Industry" value={formData.industry} onChange={handleInputChange} disabled={disableForm} />
                         </div>
                     </div>
 
                     {/* Section 3: Location Details */}
-                    <div className="p-4 rounded-lg border border-gray-200">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-4">Location Details</h3>
+                    <div className="p-4 rounded-lg border border-indigo-200 bg-indigo-50">
+                        <h3 className="text-lg font-semibold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="city" className={labelClass}>City *</label>
-                                <input id="city" type="text" required value={formData.city} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="location" className={labelClass}>Location</label>
-                                <input id="location" type="text" value={formData.location} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
+                            <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} disabled={disableForm} />
+                            <FormInput id="location" label="Location (Area)" value={formData.location} onChange={handleInputChange} disabled={disableForm} />
                         </div>
                     </div>
                 </div>
@@ -230,7 +228,7 @@ const EditIndividualOwnerContactPage = () => {
                 <div className="flex justify-end gap-4 mt-8">
                     <button
                         type="button"
-                        onClick={() => navigate('/contacts/individual-owner')}
+                        onClick={() => navigate('/contacts/IndividualOwner', { replace: true })}
                         disabled={isSubmitting}
                         className="py-2.5 px-6 rounded-lg font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition"
                     >
@@ -239,7 +237,7 @@ const EditIndividualOwnerContactPage = () => {
                     </button>
                     <button
                         type="submit"
-                        disabled={isSubmitting}
+                        disabled={disableForm}
                         className="py-2.5 px-6 rounded-lg font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition flex items-center disabled:opacity-50"
                     >
                         {isSubmitting ? (

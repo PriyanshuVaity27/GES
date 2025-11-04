@@ -1,164 +1,139 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Plus, LayoutList, Loader, TrendingUp, Building, Factory, ShoppingBag, Briefcase } from 'lucide-react'; // Added icons for better visuals
+import { Plus, Building, Factory, ShoppingBag, Users2 as UsersIcon } from 'lucide-react'; 
 
-// --- IMPORT ALL SPECIALIZED PROJECT MODAL COMPONENTS ---
+// --- IMPORT ALL SPECIALIZED MODAL COMPONENTS (Assumed) ---
 import CorporateProjFormModal from '../../components/projects/CorporateProjFormModal';
 import CoworkingProjFormModal from '../../components/projects/CoworkingProjFormModal';
 import WarehouseProjFormModal from '../../components/projects/WarehouseProjFormModal';
 import RetailMallProjFormModal from '../../components/projects/RetailMallProjFormModal';
 
-
-// Base API URL for fetching counts
+// API Endpoint for fetching all data to count
 const API_BASE_URL = 'http://localhost:5000/api/projects';
 
-// Configuration MUST match backend discriminator values (ProjectCorporateOffice, etc.)
-const STATIC_PROJECT_CONFIG = [
-    { label: "Corporate Buildings", path: "corporate", addButton: "New Corp Project", count: 0, type: 'ProjectCorporateOffice', icon: Building, modal: CorporateProjFormModal },
-    { label: "Coworking Spaces", path: "coworking", addButton: "New Cowork Project", count: 0, type: 'ProjectCoworking', icon: Briefcase, modal: CoworkingProjFormModal },
-    { label: "Warehouses", path: "warehouses", addButton: "New Warehouse Project", count: 0, type: 'ProjectWarehouse', icon: Factory, modal: WarehouseProjFormModal },
-    { label: "Retail/Mall", path: "retail", addButton: "New Retail Project", count: 0, type: 'ProjectMall', icon: ShoppingBag, modal: RetailMallProjFormModal },
+// CRITICAL: Configuration MUST match backend Mongoose discriminator values exactly.
+const PROJECT_TYPES_CONFIG = [
+    { label: "Corporate Projects", path: "corporate", addButton: "Add Corporate Project", count: 0, type: 'Corporate', modal: CorporateProjFormModal, icon: Building },
+    { label: "Coworking Projects", path: "coworking", addButton: "Add Coworking Project", count: 0, type: 'Coworking', modal: CoworkingProjFormModal, icon: UsersIcon },
+    { label: "Warehouse Projects", path: "warehouses", addButton: "Add Warehouse Project", count: 0, type: 'Warehouse', modal: WarehouseProjFormModal, icon: Factory },
+    { label: "Retail/Mall Projects", path: "retail", addButton: "Add Retail Project", count: 0, type: 'RetailMall', modal: RetailMallProjFormModal, icon: ShoppingBag },
 ];
 
-const ProjectsMasterPage = () => {
-    // Memoize the base config to prevent unnecessary recreation
-    const initialConfig = useMemo(() => STATIC_PROJECT_CONFIG, []);
-    
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [projectTypes, setProjectTypes] = useState(initialConfig);
-    const location = useLocation();
-    const [refreshKey, setRefreshKey] = useState(0); 
-    const [isLoadingCounts, setIsLoadingCounts] = useState(true);
 
-    // --- Helper to trigger refresh (passed to child/modal) ---
+const ProjectsMasterPage = () => {
+    const [isModalOpen, setIsModalOpen] = useState(false); 
+    const [projectTypes, setProjectTypes] = useState(PROJECT_TYPES_CONFIG); // State for counts
+    const [refreshKey, setRefreshKey] = useState(0); // Key to trigger child list refresh
+    const location = useLocation();
+    
+    // --- Helper to trigger global refresh (Lifts state up) ---
     const triggerRefresh = useCallback(() => {
         setRefreshKey(prevKey => prevKey + 1);
     }, []);
-    
-    // --- Function to Fetch Counts by Discriminator Type (API Integration) ---
+
+    // --- Function to Fetch Counts from API (GET /api/projects) ---
     const fetchCounts = useCallback(async () => {
-        setIsLoadingCounts(true);
         try {
             const token = localStorage.getItem('userToken');
-            if (!token) {
-                console.warn("User token missing. Skipping project count fetch.");
-                return;
-            }
+            if (!token) return;
 
-            // Fetch ALL project data
+            // Fetch ALL project data (RBAC filtered on backend)
             const response = await fetch(API_BASE_URL, { headers: { 'Authorization': `Bearer ${token}` } });
-            
-            if (!response.ok) {
-                console.error(`Failed to fetch project counts. Status: ${response.status}`);
-                return;
-            }
-            
+            if (!response.ok) return;
+
             const allProjects = await response.json();
             if (!Array.isArray(allProjects)) return;
-            
-            // Group and count by the 'project_type' field
-            const updatedTypes = initialConfig.map(typeConfig => {
+
+            // Calculates counts based on the Mongoose discriminator key ('project_type')
+            const updatedTypes = PROJECT_TYPES_CONFIG.map(typeConfig => {
+                // CRITICAL: Uses the Mongoose discriminator field 'project_type'
                 const count = allProjects.filter(project => project.project_type === typeConfig.type).length;
                 return { ...typeConfig, count: count };
             });
-            
             setProjectTypes(updatedTypes);
 
         } catch (error) {
-            console.error("Error processing project counts:", error);
-            setProjectTypes(initialConfig.map(t => ({...t, count: 0})));
-        } finally {
-            setIsLoadingCounts(false);
+            console.error("Error fetching project counts:", error);
         }
-    }, [initialConfig]); // Dependency on memoized config
+    }, []);
 
-    // --- Fetch Counts on Mount and After Refresh ---
+    // --- Fetch Counts on Mount and After Manual Refresh ---
     useEffect(() => {
         fetchCounts();
-    }, [fetchCounts, refreshKey]); // Re-fetch counts when refreshKey changes
+    }, [fetchCounts, refreshKey]); 
 
+    // Determine active type from URL and find config
+    const pathSegment = location.pathname.split('/').filter(Boolean).pop();
+    const currentConfig = projectTypes.find(type => type.path === pathSegment) || projectTypes[0];
 
-    // Determine active type and configuration
-    const pathSegments = location.pathname.split('/').filter(Boolean);
-    const projectsIndex = pathSegments.indexOf('projects');
-    // Active path is the segment after /projects/ or defaults to the first config path
-    const activeTypePath = pathSegments.length > projectsIndex + 1 ? pathSegments[projectsIndex + 1] : initialConfig[0].path;
-
-    const currentConfig = projectTypes.find(type => type.path === activeTypePath) || projectTypes[0];
-
-    // Define CurrentModalComponent dynamically
-    const CurrentModalComponent = currentConfig.modal;
-
-    // --- Handle Successful Form Submission ---
-    const handleFormSubmitSuccess = (newProjectData) => {
-        // newProjectData might be undefined depending on modal implementation, alert based on config
-        alert(`New project submitted/created successfully for ${currentConfig.label}!`);
+    // --- Handles Form Submission Success ---
+    const handleFormSubmitSuccess = () => {
         setIsModalOpen(false); // Close modal
-        triggerRefresh(); // Trigger Refresh for counts and child list
+        triggerRefresh(); // Triggers child list refresh
+        fetchCounts();    // Triggers master count refresh
     };
+
+    const CurrentModalComponent = currentConfig.modal;
 
     return (
         <div className="p-4 md:p-6 space-y-6 bg-gray-50 min-h-screen">
-
-            {/* 1. MASTER HEADER (Aesthetic Block - Blue/Indigo) */}
-            <header className="bg-gradient-to-br from-indigo-700 to-purple-600 p-6 rounded-2xl text-white shadow-xl">
+            
+            {/* 1. Master Header and Global Actions */}
+            <header className="pb-4 border-b border-gray-300">
                 <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-white bg-opacity-20 rounded-xl shadow-md">
-                            <TrendingUp className="w-8 h-8 text-white" /> {/* Used TrendingUp for Project theme */}
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg shadow-md">
+                            <Building className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                            <h1 className="text-3xl font-bold tracking-tight">Projects Management</h1>
-                            <p className="text-indigo-100 mt-1">View and manage projects categorized by building use.</p>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 font-sans tracking-tight">Project Portfolio</h1>
+                            <p className="text-sm text-gray-500 font-sans mt-1">Manage all projects classified by property type.</p>
                         </div>
                     </div>
-                    
-                    {/* Add Button - Opens the modal dynamically based on the active tab */}
+
+                    {/* Add Button: Triggers the Modal */}
                     <div className="flex-shrink-0 w-full sm:w-auto">
-                        {currentConfig && (
-                            <button
-                                onClick={() => setIsModalOpen(true)} // <-- Opens the modal
-                                className="flex items-center justify-center w-full sm:w-auto bg-green-400 text-indigo-900 font-bold py-2.5 px-4 rounded-lg shadow-lg hover:bg-green-500 transition duration-200"
-                            >
-                                <Plus size={18} className="mr-2" /> {currentConfig.addButton}
-                            </button>
-                        )}
+                        <button
+                            onClick={() => setIsModalOpen(true)}
+                            className="flex items-center justify-center w-full sm:w-auto bg-indigo-600 text-white font-bold py-2.5 px-5 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                        >
+                            <Plus size={18} className="mr-2" /> {currentConfig.addButton}
+                        </button>
                     </div>
                 </div>
             </header>
 
-            {/* 2. Tab Navigation Area (Dynamic Tabs & Counts) */}
-            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-                <nav className="flex space-x-6 overflow-x-auto pb-1">
+            {/* 2. Tab Navigation Area */}
+            <div className="bg-white p-2 rounded-lg shadow border border-gray-200 sticky top-[60px] z-10">
+                <nav className="flex flex-wrap -mb-px">
                     {projectTypes.map((type) => {
-                        const isActive = activeTypePath === type.path;
-                        const Icon = type.icon || LayoutList; // Use defined icon or default
-                        return (
+                         const Icon = type.icon || Building;
+                         const isActive = pathSegment === type.path;
+                         return (
                             <Link
                                 key={type.path}
                                 to={type.path}
                                 className={`
-                                    flex items-center py-2 px-3 text-base font-semibold transition-colors duration-150 relative whitespace-nowrap group
+                                    flex items-center py-3 px-3 sm:px-4 text-sm sm:text-base font-semibold border-b-2 transition-colors duration-200 whitespace-nowrap mr-1 mb-1 sm:mr-2 sm:mb-0 rounded-t-md group
                                     ${isActive
-                                        ? 'text-indigo-600 border-b-2 border-indigo-600'
-                                        : 'text-gray-600 hover:text-indigo-500'
+                                        ? 'border-indigo-500 text-indigo-600 bg-indigo-50' 
+                                        : 'border-transparent text-gray-500 hover:text-indigo-600 hover:border-gray-300 hover:bg-gray-50'
                                     }
                                 `}
                             >
-                                <Icon size={18} className={`mr-2 ${isActive ? 'text-indigo-600' : 'text-gray-400 group-hover:text-indigo-500'}`} />
+                                <Icon size={18} className="mr-2" />
                                 {type.label}
                                 <span className={`ml-2 text-xs font-semibold px-2 py-0.5 rounded-full ${isActive ? 'bg-indigo-200 text-indigo-800' : 'bg-gray-200 text-gray-700'}`}>
-                                    {isLoadingCounts ? <Loader size={12} className="animate-spin" /> : type.count}
+                                    {type.count}
                                 </span>
                             </Link>
-                        );
+                         )
                     })}
                 </nav>
             </div>
             
-            {/* 3. Dynamic Content Area (Renders the specific list page) */}
-            {/* Outlet context provides refresh functions to child routes (CorporateProjectsPage, etc.) */}
-            <Outlet context={{ refreshKey: refreshKey, triggerMasterRefresh: triggerRefresh }} />
+            {/* 3. Dynamic Content Area (Pass context for state sharing) */}
+            <Outlet context={{ refreshKey: refreshKey, triggerRefresh: triggerRefresh, fetchCounts: fetchCounts }} />
             
             {/* 4. DYNAMIC MODAL RENDER */}
             {CurrentModalComponent && (
@@ -166,7 +141,7 @@ const ProjectsMasterPage = () => {
                     isOpen={isModalOpen}
                     onClose={() => setIsModalOpen(false)}
                     onSubmitSuccess={handleFormSubmitSuccess}
-                    // Pass the active type string to the modal, although the modal likely knows its own type
+                    // CRITICAL: Passes the Mongoose discriminator type to the modal
                     discriminatorType={currentConfig.type} 
                 />
             )}

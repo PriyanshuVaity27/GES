@@ -1,122 +1,90 @@
+// server/src/models/Project.model.js
 import mongoose from 'mongoose';
+const { Schema } = mongoose;
 
 // --- Define Reusable Enums ---
-const PROJECT_GRADE_ENUM = ['Grade A+', 'Grade A', 'Grade B', 'Grade C'];
-const PROJECT_STATUS_ENUM = ['Active', 'Inactive', 'Under Construction'];
+const PROJECT_GRADE_ENUM = ['Grade A', 'Grade B', 'Grade C','Grade D'];
+const PROJECT_STATUS_ENUM = ['Active', 'Inactive', 'Under Construction', 'Proposal']; 
+const PROJECT_TYPES = ['ProjectCorporateOffice', 'ProjectCoworking', 'ProjectWarehouse', 'ProjectRetailMall'];
 
-// =====================================================================
 // --- BASE PROJECT SCHEMA ---
-// =====================================================================
-
-// 1. Check if the base 'Project' model is already compiled.
-const Project = mongoose.models.Project || mongoose.model('Project', new mongoose.Schema({
+const baseProjectSchema = new Schema({
     // --- Basic Information (Common & Mandatory) ---
     name: { type: String, required: true, trim: true },
-    grade: {
-        type: String,
-        required: true,
-        enum: PROJECT_GRADE_ENUM
-    },
+    grade: { type: String, required: true, enum: PROJECT_GRADE_ENUM },
     developer_owner: { type: String, required: true, trim: true }, 
-    status: {
-        type: String,
-        required: true,
-        enum: PROJECT_STATUS_ENUM
-    },
+    status: { type: String, required: true, enum: PROJECT_STATUS_ENUM },
 
-    // --- Contact Information ---
+    // --- Contact/Location Information ---
     contact_no: { type: String, required: true, trim: true },
     alternate_no: { type: String, trim: true },
-    email: {
-        type: String,
-        required: true,
-        unique: true,
-        sparse: true, 
-        lowercase: true,
-        trim: true
-    },
-
-    // --- Location Details (Mandatory) ---
+    email: { type: String, required: true, unique: true, sparse: true, lowercase: true, trim: true },
     city: { type: String, required: true, trim: true },
     location: { type: String, required: true, trim: true },
-    landmarks: { type: String, trim: true },
     google_location: { type: String, trim: true },
     
-    // --- Additional Information ---
-    amenities: { type: String, trim: true },
-    remark: { type: String },
-
     // --- Key Discriminator Field ---
     project_type: {
         type: String,
         required: true,
-        enum: ['CorporateBuilding', 'CoworkingSpace', 'Warehouse', 'RetailMall']
+        enum: PROJECT_TYPES
     },
     
     // --- RBAC & Workflow Fields ---
-    createdBy: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-        required: true,
-    },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    ownerBossId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     isPending: { type: Boolean, default: false },
 
-}, {
-    timestamps: true,
-    discriminatorKey: 'project_type'
-}));
+}, { timestamps: true, discriminatorKey: 'project_type' });
+
+const Project = mongoose.models.Project || mongoose.model('Project', baseProjectSchema);
 
 // =====================================================================
 // --- DISCRIMINATOR SCHEMAS ---
-// 2. Check for each discriminator in Mongoose's model registry before creation.
 // =====================================================================
 
-const discriminatorMap = {
-    CorporateBuilding: {
-        // Pricing is REQUIRED for Corporate Buildings
-        rent_per_sqft: { type: Number, required: true, min: 0 },
-        cam_per_sqft: { type: Number, required: true, min: 0 },
-        no_of_floors: { type: Number, min: 1 },
-        floor_plate_size: { type: String },
-    },
-    CoworkingSpace: {
-        // Custom Pricing for Coworking (per desk)
-        per_open_desk_cost: { type: Number, required: true, min: 0 },
-        per_dedicated_desk_cost: { type: Number, required: true, min: 0 },
-        setup_fees: { type: Number },
-        no_of_seats: { type: Number, min: 1 },
-        availability_of_seats: { type: String },
-        // Pricing fields from other types are made optional/ignored here
-        rent_per_sqft: { type: Number },
-        cam_per_sqft: { type: Number },
-    },
-    Warehouse: {
-        // Pricing is REQUIRED for Warehouse
-        rent_per_sqft: { type: Number, required: true, min: 0 },
-        cam_per_sqft: { type: Number, required: true, min: 0 },
-        no_of_warehouses: { type: Number, min: 1 },
-        warehouse_size: { type: String },
-    },
-    RetailMall: {
-        // Pricing is REQUIRED for Retail Mall
-        rent_per_sqft: { type: Number, required: true, min: 0 },
-        cam_per_sqft: { type: Number, required: true, min: 0 },
-        total_area: { type: String },
-        efficiency: { type: String },
-        floor_plate_area: { type: String },
-    },
+// Shared Pricing Fields
+const PricingSchema = {
+    rent_per_sqft: { type: Number, required: true, min: 0 },
+    cam_per_sqft: { type: Number, required: true, min: 0 },
+    amenities: { type: String, trim: true }, 
+    remark: { type: String }, 
 };
 
-// Loop through the map and create discriminators only if they don't already exist
-for (const [name, schemaDefinition] of Object.entries(discriminatorMap)) {
-    // Check Mongoose's internal list for the discriminator
-    if (!Project.discriminators || !Project.discriminators[name]) {
-        // We must check if the model exists in the global registry as well, 
-        // using the full model name 'Project.Name'
-        if (!mongoose.models[name]) {
-             Project.discriminator(name, new mongoose.Schema(schemaDefinition));
-        }
-    }
-}
+// 1. Corporate Discriminator
+Project.discriminator('ProjectCorporateOffice', new Schema({
+    ...PricingSchema, 
+    corporate_building_name: { type: String, required: true, trim: true },
+    no_of_floors: { type: Number, min: 1 },
+    floor_plate_size: { type: String },
+}));
+
+// 2. Coworking Discriminator
+Project.discriminator('ProjectCoworking', new Schema({
+    coworking_space_name: { type: String, required: true, trim: true },
+    per_open_desk_cost: { type: Number, required: true, min: 0 },
+    per_dedicated_desk_cost: { type: Number, required: true, min: 0 },
+    no_of_seats: { type: Number, min: 1 },
+    availability_of_seats: { type: Number, min: 0 }, 
+    setup_fees: { type: Number, min: 0 },
+    amenities: { type: String, trim: true },
+    remark: { type: String },
+}));
+
+// 3. Warehouse Discriminator
+Project.discriminator('ProjectWarehouse', new Schema({
+    ...PricingSchema, 
+    warehouse_name: { type: String, required: true, trim: true },
+    no_of_floors: { type: Number, min: 1 },
+    floor_plate_size: { type: String },
+}));
+
+// 4. RetailMall Discriminator
+Project.discriminator('ProjectRetailMall', new Schema({
+    ...PricingSchema, 
+    mall_name: { type: String, required: true, trim: true },
+    no_of_floors: { type: Number, min: 1 },
+    floor_plate_size: { type: String },
+}));
 
 export { Project };

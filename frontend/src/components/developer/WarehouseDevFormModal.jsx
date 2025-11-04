@@ -108,8 +108,10 @@ const WarehouseDevFormModal = ({ isOpen, onClose, onSubmitSuccess }) => {
                                 <FormInput id="name" label="Company Name" required value={formData.name} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange} disabled={isSubmitting}>
                                     <option value="">Select Grade *</option>
-                                    <option value="A Grade">A Grade</option>
-                                    <option value="B Grade">B Grade</option>
+                                        <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                <option value="Grade C">Grade C</option>
+                                <option value="Grade D">Grade D</option>
                                 </FormInput>
                                 <FormInput id="common_contact" label="Primary Contact Name" required value={formData.common_contact} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="email_id" label="Email ID" type="email" required value={formData.email_id} onChange={handleInputChange} disabled={isSubmitting} />

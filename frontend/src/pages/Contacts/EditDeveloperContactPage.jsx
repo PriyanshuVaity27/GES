@@ -1,123 +1,152 @@
+// client/src/pages/EditDeveloperContactPage.jsx
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Loader2, Save, X, Building } from 'lucide-react';
+import { Loader2, Save, X, Building, ArrowLeft } from 'lucide-react';
+import axios from 'axios'; 
+
+// CRITICAL FIX: Base URL must use the proxy /api prefix (relative path)
+const API_BASE_URL = '/api/contacts'; 
+
+// Developer Discriminator Types (using unique names for consistency)
+const DEVELOPER_TYPES = ['DeveloperCorporate', 'DeveloperCoworking', 'DeveloperWarehouse', 'DeveloperMall'];
+
+// Styling and FormInput components remain the same (assumed correct)
+const inputClass = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed";
+const labelClass = "block text-sm font-medium text-gray-700";
+
+const FormInput = ({ id, label, required = false, value, onChange, type = 'text', disabled, children, ...props }) => {
+    const isSelect = type === 'select';
+    
+    return (
+        <div className="space-y-1">
+            <label htmlFor={id} className={labelClass}>
+                {label} {required && <span className="text-red-500">*</span>}
+            </label>
+            {isSelect ? (
+                <select id={id} name={id} value={value || ''} onChange={onChange} required={required} disabled={disabled} className={inputClass} {...props} >
+                    <option value="" disabled>Select {label}</option>
+                    {children}
+                </select>
+            ) : (
+                <input id={id} name={id} type={type} onChange={onChange} required={required} disabled={disabled}
+                    value={value || (type === 'number' ? '' : '')} className={inputClass} {...props} 
+                />
+            )}
+        </div>
+    );
+};
+
 
 const EditDeveloperContactPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
-    const [formData, setFormData] = useState({
-        first_name: '',
-        last_name: '',
-        designation: '',
-        department: '',
-        contact_no: '',
-        alternate_no: '',
-        email_id: '',
-        linkedin_link: '',
-        // Developer specific fields
-        developer_name: '', 
+    
+    // Initial state matching the flattened schema fields
+    const initialFormData = {
+        first_name: '', last_name: '', designation: '', department: '',
+        contact_no: '', alternate_no: '', email: '', linkedin: '', 
+        company_name: '', industry: '', city: '', location: '',
         developer_type: '', 
-        // Nested fields (pulled out for easy form input)
-        city: '',
-        location: '',
-        type: 'Developer' 
-    });
+        developer_rating: '', 
+        projects_completed: 0, 
+        specialty_area: '', 
+        is_pending: false, 
+    };
+
+    const [formData, setFormData] = useState(initialFormData);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Common input styling class
-    const inputClass = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm disabled:bg-gray-50 disabled:cursor-not-allowed";
-    const selectClass = inputClass;
-    const labelClass = "block text-sm font-medium text-gray-700";
-
-
+    // --- Data Fetching (GET /api/contacts/:id) ---
     useEffect(() => {
         const fetchContact = async () => {
             try {
                 setLoading(true);
-                setError(null);
-                const token = localStorage.getItem('userToken');
-                const response = await fetch(`/api/contacts/${id}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (!response.ok) {
-                    const errData = await response.json();
-                    throw new Error(errData.message || 'Failed to fetch contact details.');
-                }
-                const data = await response.json();
+                // Rely on Axios interceptor for JWT token
+                const response = await axios.get(`${API_BASE_URL}/${id}`);
+                const data = response.data;
                 
-                // Map nested data to flat state for form inputs
                 setFormData({
+                    ...initialFormData,
                     ...data,
-                    city: data.location_details?.city || '',
-                    location: data.location_details?.location || '',
-                    type: data.type || 'Developer' 
+                    is_pending: data.isPending || data.is_pending || false, // Check both snake/camel for safety
                 });
+
             } catch (err) {
-                setError(err.message);
+                const errorMessage = err.response?.data?.message || err.message || 'Failed to fetch contact details.';
+                setError(errorMessage);
             } finally {
                 setLoading(false);
             }
         };
-        fetchContact();
+
+        if (id) {
+            fetchContact();
+        }
     }, [id]);
 
+    // Handles input changes (simple flat structure)
     const handleInputChange = (e) => {
         const { id, value } = e.target;
         setFormData(prev => ({ ...prev, [id]: value }));
     };
 
+    // --- Form Submission (PUT /api/contacts/:id) ---
     const handleSubmit = async (e) => {
         e.preventDefault();
         setIsSubmitting(true);
         setError(null);
 
-        // Reconstruct nested location data for submission
-        const { city, location, ...rest } = formData;
-        const dataToSend = {
-            ...rest,
-            location_details: {
-                city: city,
-                location: location
-            },
-            type: 'Developer'
-        };
-
+        const dataToSend = { ...formData };
+        delete dataToSend.is_pending; // Do not send immutable workflow fields
+        delete dataToSend._id; 
+        
         try {
-            const token = localStorage.getItem('userToken');
-            const response = await fetch(`/api/contacts/${id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(dataToSend) 
-            });
-
-            const result = await response.json();
-            if (!response.ok) {
-                throw new Error(result.message || 'Failed to update contact.');
-            }
-
-            if (response.status === 202) {
-                alert('Update request submitted for approval.');
+            const response = await axios.put(`${API_BASE_URL}/${id}`, dataToSend);
+            
+            let message = '';
+            
+            // CRITICAL FIX: The navigate must occur outside the submission logic's success handler
+            if (response.status === 202) { 
+                message = 'Success! Update request submitted for approval.';
+            } else if (response.status === 200) {
+                message = 'Developer Contact updated successfully!';
             } else {
-                alert('Contact updated successfully!');
+                throw new Error(response.data?.message || 'Failed to update contact.');
             }
             
-            navigate('/contacts/developer'); 
+            alert(message);
+            // FIX: Ensure clean navigation back to the list page
+            navigate('/contacts/Developer', { replace: true }); 
 
         } catch (err) {
-            setError(err.message);
+            const errorMessage = err.response?.data?.message || err.message;
+            setError(errorMessage);
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    // --- Render Logic ---
+    const isLocked = isSubmitting || formData.is_pending;
+
     if (loading) {
-        return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin" size={48} /></div>;
+        return <div className="flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin text-indigo-600" /> <span className="ml-3 text-lg text-indigo-600">Loading developer contact...</span></div>;
+    }
+
+    if (error && !loading) {
+        return (
+            <div className="p-6 bg-red-100 rounded-xl border border-red-400 text-red-700 text-center">
+                <h3 className="font-bold text-xl mb-2">Access Error</h3>
+                <p>{error}</p>
+                <button onClick={() => navigate(-1)} className="mt-4 text-sm font-semibold flex items-center mx-auto text-red-700 hover:text-red-900">
+                    <ArrowLeft size={16} className="mr-1" /> Go Back
+                </button>
+            </div>
+        );
     }
 
     return (
@@ -125,105 +154,69 @@ const EditDeveloperContactPage = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="p-6 bg-white rounded-xl shadow-lg border border-gray-200"
+            className="max-w-4xl mx-auto p-6 bg-white rounded-xl shadow-2xl border border-gray-200"
         >
-            <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center">
-                <Building className="mr-3" /> Edit Developer Contact
+            <button onClick={() => navigate('/contacts/Developer')} className="mb-4 text-sm font-semibold flex items-center text-indigo-600 hover:text-indigo-800">
+                <ArrowLeft size={16} className="mr-1" /> Back to Developer List
+            </button>
+            <h2 className="text-2xl font-bold text-slate-800 mb-2 flex items-center">
+                <Building className="mr-3 text-indigo-600" /> Edit {formData.developer_type || formData.type} Contact
             </h2>
+            
+            {formData.is_pending && (
+                <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-2 rounded-lg relative mb-4">
+                    <p className="text-sm font-medium">This record is **locked** and pending Admin approval for an earlier request.</p>
+                </div>
+            )}
+            
+            {error && ( /* ... Error display ... */)}
 
             <form onSubmit={handleSubmit}>
-                {error && (
-                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
-                        <strong className="font-bold">Error: </strong>
-                        <span className="block sm:inline">{error}</span>
-                    </div>
-                )}
-
                 <div className="space-y-6">
+                    
                     {/* Section 1: Contact Information */}
-                    <div className="p-4 rounded-lg border border-gray-200">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-4">Contact Information</h3>
+                    <div className="p-4 rounded-lg border border-blue-200 bg-blue-50">
+                        <h3 className="text-lg font-semibold text-blue-800 border-b pb-2 mb-4">Contact Information</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="first_name" className={labelClass}>First Name *</label>
-                                <input id="first_name" type="text" required value={formData.first_name} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="last_name" className={labelClass}>Last Name *</label>
-                                <input id="last_name" type="text" required value={formData.last_name} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="designation" className={labelClass}>Designation</label>
-                                <input id="designation" type="text" value={formData.designation} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="department" className={labelClass}>Department</label>
-                                <input id="department" type="text" value={formData.department} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="contact_no" className={labelClass}>Contact No. *</label>
-                                <input id="contact_no" type="tel" required value={formData.contact_no} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="alternate_no" className={labelClass}>Alternate No.</label>
-                                <input id="alternate_no" type="tel" value={formData.alternate_no} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="email_id" className={labelClass}>Email ID *</label>
-                                <input id="email_id" type="email" required value={formData.email_id} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="linkedin_link" className={labelClass}>LinkedIn Link</label>
-                                <input id="linkedin_link" type="url" value={formData.linkedin_link} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
+                            <FormInput id="first_name" label="First Name" required value={formData.first_name} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="last_name" label="Last Name" required value={formData.last_name} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="designation" label="Designation" value={formData.designation} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="department" label="Department" value={formData.department} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="contact_no" label="Contact No." type="tel" required value={formData.contact_no} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="alternate_no" label="Alternate No." type="tel" value={formData.alternate_no} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="email" label="Email" type="email" required value={formData.email} onChange={handleInputChange} disabled={isLocked} /> 
+                            <FormInput id="linkedin" label="LinkedIn Link" type="url" value={formData.linkedin} onChange={handleInputChange} disabled={isLocked} /> 
                         </div>
                     </div>
 
-                    {/* Section 2: Basic Information (Developer Specific) */}
-                    <div className="p-4 rounded-lg border border-gray-200">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-4">Developer Specific Details</h3>
+                    {/* Section 2: Developer Specific Information (Discriminator Fields) */}
+                    <div className="p-4 rounded-lg border border-green-200 bg-green-50">
+                        <h3 className="text-lg font-semibold text-green-800 border-b pb-2 mb-4">Developer Specific Information</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             
-                            <div className="space-y-1">
-                                <label htmlFor="developer_name" className={labelClass}>Developer Company Name *</label>
-                                <input id="developer_name" type="text" required value={formData.developer_name} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
+                            <FormInput id="developer_company_name" label="Developer Company Name" required value={formData.developer_company_name} onChange={handleInputChange} disabled={isLocked} />
+                            
+                            {/* Developer Type Select - Must be disabled in edit mode */}
+                            <FormInput id="developer_type" label="Developer Type" type="select" required value={formData.developer_type} onChange={handleInputChange} disabled={true}> 
+                                <option value="" disabled>Select Type *</option>
+                                {DEVELOPER_TYPES.map(type => (
+                                    <option key={type} value={type}>{type}</option>
+                                ))}
+                            </FormInput>
 
-                            <div className="space-y-1">
-                                <label htmlFor="developer_type" className={labelClass}>Developer Type *</label>
-                                <select id="developer_type" required value={formData.developer_type} onChange={handleInputChange} disabled={isSubmitting} className={selectClass}>
-                                    <option value="">Select Type *</option>
-                                    <option value="Corporate">Corporate</option>
-                                    <option value="Coworking">Coworking</option>
-                                    <option value="Warehouse">Warehouse</option>
-                                    <option value="Mall">Mall</option>
-                                </select>
-                            </div>
+                            <FormInput id="developer_rating" label="Developer Rating" value={formData.developer_rating} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="projects_completed" label="Projects Completed" type="number" value={formData.projects_completed} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="specialty_area" label="Specialty Area" value={formData.specialty_area} onChange={handleInputChange} disabled={isLocked} />
+                            
                         </div>
                     </div>
 
                     {/* Section 3: Location Details */}
-                    <div className="p-4 rounded-lg border border-gray-200">
-                        <h3 className="text-lg font-semibold text-gray-700 mb-4">Location Details</h3>
+                    <div className="p-4 rounded-lg border border-indigo-200 bg-indigo-50">
+                        <h3 className="text-lg font-semibold text-indigo-800 border-b pb-2 mb-4">Location Details</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            
-                            <div className="space-y-1">
-                                <label htmlFor="city" className={labelClass}>City *</label>
-                                <input id="city" type="text" required value={formData.city} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label htmlFor="location" className={labelClass}>Location</label>
-                                <input id="location" type="text" value={formData.location} onChange={handleInputChange} disabled={isSubmitting} className={inputClass} />
-                            </div>
+                            <FormInput id="city" label="City" required value={formData.city} onChange={handleInputChange} disabled={isLocked} />
+                            <FormInput id="location" label="Location" value={formData.location} onChange={handleInputChange} disabled={isLocked} />
                         </div>
                     </div>
                 </div>
@@ -232,7 +225,7 @@ const EditDeveloperContactPage = () => {
                 <div className="flex justify-end gap-4 mt-8">
                     <button
                         type="button"
-                        onClick={() => navigate('/contacts/developer')}
+                        onClick={() => navigate('/contacts/Developer', { replace: true })}
                         disabled={isSubmitting}
                         className="py-2.5 px-6 rounded-lg font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition"
                     >
@@ -241,7 +234,7 @@ const EditDeveloperContactPage = () => {
                     </button>
                     <button
                         type="submit"
-                        disabled={isSubmitting}
+                        disabled={isLocked} // Disable if submitting or pending
                         className="py-2.5 px-6 rounded-lg font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition flex items-center disabled:opacity-50"
                     >
                         {isSubmitting ? (

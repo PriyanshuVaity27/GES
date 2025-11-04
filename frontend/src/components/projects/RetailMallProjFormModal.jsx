@@ -128,9 +128,12 @@ const RetailMallProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminat
                                 <FormInput id="mall_name" label="Retail / Mall Name" required value={formData.mall_name} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange} disabled={isSubmitting}>
                                     <option value="">Select Grade *</option>
-                                    <option value="Grade A+">Grade A+</option>
                                     <option value="Grade A">Grade A</option>
                                     <option value="Grade B">Grade B</option>
+                                    <option value="Grade C">Grade C</option>
+                                     <option value="Grade D">Grade D</option>
+
+
                                 </FormInput>
                                 <FormInput id="developer_owner" label="Developer / Owner" required value={formData.developer_owner} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="status" label="Status" type="select" required value={formData.status} onChange={handleInputChange} disabled={isSubmitting}>

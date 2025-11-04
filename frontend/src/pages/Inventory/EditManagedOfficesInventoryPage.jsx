@@ -144,10 +144,11 @@ const EditManagedOfficesInventoryPage = () => {
                                 <FormInput id="name" label="Name *" type="text" onChange={handleInputChange} required value={formData.name} isSubmitting={isSubmitting} />
                                 <FormInput id="grade" label="Grade *" type="select" onChange={handleInputChange} required value={formData.grade} isSubmitting={isSubmitting}>
                                     <option value="">Select Grade *</option>
-                                    <option value="A+">Grade A+</option>
-                                    <option value="A">Grade A</option>
-                                    <option value="B">Grade B</option>
-                                    <option value="C">Grade C</option>
+                                    <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                <option value="Grade C">Grade C</option>
+                                <option value="Grade D">Grade D</option>
+                                
                                 </FormInput>
                                 <FormInput id="owner_name" label="Coworking Developer / Owner Name *" type="text" onChange={handleInputChange} required value={formData.owner_name} isSubmitting={isSubmitting} />
                                 <FormInput id="status" label="Status *" type="select" onChange={handleInputChange} required value={formData.status} isSubmitting={isSubmitting}>

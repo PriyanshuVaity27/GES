@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Plus, Users2 as UsersIcon } from 'lucide-react'; 
+import { Plus, Users2 as UsersIcon, Briefcase, Building, Home, Factory, Loader2, AlertTriangle } from 'lucide-react'; 
 
 // --- IMPORT ALL SPECIALIZED MODAL COMPONENTS ---
 import CorporateDevFormModal from '../../components/developer/CorporateDevFormModal';
@@ -11,67 +11,104 @@ import MallDevFormModal from '../../components/developer/MallDevFormModal';
 // API Endpoint for fetching all data to count
 const API_BASE_URL = 'http://localhost:5000/api/developers';
 
-// Configuration MUST match backend discriminator values ('DevCompanyCorporate', etc.)
+// Configuration MUST match backend Mongoose discriminator values exactly.
 const DEVELOPER_TYPES_CONFIG = [
-    { label: "Corporate Developers", path: "corporate", addButton: "Add Corp Dev", count: 0, type: 'DevCompanyCorporate', modal: CorporateDevFormModal },
-    { label: "Coworking Developers", path: "coworking", addButton: "Add Cowork Dev", count: 0, type: 'DevCompanyCoworking', modal: CoworkingDevFormModal },
-    { label: "Warehouse Developers", path: "warehouse", addButton: "Add Warehouse Dev", count: 0, type: 'DevCompanyWarehouse', modal: WarehouseDevFormModal },
-    { label: "Mall Developers", path: "mall", addButton: "Add Mall Dev", count: 0, type: 'DevCompanyMall', modal: MallDevFormModal },
+    { label: "Corporate Developers", path: "corporate", addButton: "Add Corporate Dev", count: 0, type: 'Corporate', modal: CorporateDevFormModal, icon: Building },
+    { label: "Coworking Developers", path: "coworking", addButton: "Add Coworking Dev", count: 0, type: 'Coworking', modal: CoworkingDevFormModal, icon: UsersIcon },
+    { label: "Warehouse Developers", path: "warehouse", addButton: "Add Warehouse Dev", count: 0, type: 'Warehouse', modal: MallDevFormModal, icon: Factory },
+    { label: "Mall Developers", path: "mall", addButton: "Add Mall Dev", count: 0, type: 'Mall', modal: WarehouseDevFormModal, icon: Home },
 ];
 
 
 const DevelopersMasterPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false); 
-    const [developerTypes, setDeveloperTypes] = useState(DEVELOPER_TYPES_CONFIG); // State for counts
-    const [refreshKey, setRefreshKey] = useState(0); // Key to trigger child list refresh
+    const [developerTypes, setDeveloperTypes] = useState(DEVELOPER_TYPES_CONFIG);
+    const [refreshKey, setRefreshKey] = useState(0); 
+    const [isLoading, setIsLoading] = useState(true); // NEW: Loading state
+    const [error, setError] = useState(null); // NEW: Error state
     const location = useLocation();
     
-    // --- Helper to trigger global refresh (passed to child/modal) ---
+    // --- Helper to trigger global refresh (Lifts state up) ---
     const triggerRefresh = useCallback(() => {
         setRefreshKey(prevKey => prevKey + 1);
     }, []);
 
-    // --- Function to Fetch Counts from API ---
-    const fetchCounts = useCallback(async () => {
+    // --- NEW: Centralized Fetcher for Token and Error Handling ---
+    const authenticatedFetch = useCallback(async (url, options = {}) => {
+        const token = localStorage.getItem('userToken');
+        if (!token) {
+            // Handle unauthorized access (e.g., redirect to login)
+            throw new Error("Authentication token not found.");
+        }
+
+        const defaultHeaders = { 'Authorization': `Bearer ${token}` };
+        
         try {
-            const token = localStorage.getItem('userToken');
-            if (!token) return;
-
-            // Fetch ALL developer data (RBAC filtered on backend)
-            const response = await fetch(API_BASE_URL, { headers: { 'Authorization': `Bearer ${token}` } });
-            if (!response.ok) return;
-
-            const allDevelopers = await response.json();
-            if (!Array.isArray(allDevelopers)) return;
-
-            // Calculate counts based on the 'company_type' field
-            const updatedTypes = DEVELOPER_TYPES_CONFIG.map(typeConfig => {
-                const count = allDevelopers.filter(dev => dev.company_type === typeConfig.type).length;
-                return { ...typeConfig, count: count };
+            const response = await fetch(url, {
+                ...options,
+                headers: {
+                    ...defaultHeaders,
+                    ...options.headers,
+                },
             });
-            setDeveloperTypes(updatedTypes);
 
-        } catch (error) {
-            console.error("Error fetching developer counts:", error);
+            if (!response.ok) {
+                const errorText = await response.text();
+                // Throw an error with status and message for controller to handle
+                throw new Error(errorText || `API error with status ${response.status}`);
+            }
+
+            return response.json();
+
+        } catch (err) {
+            console.error("API Fetch Error:", err);
+            throw err;
         }
     }, []);
 
-    // --- Fetch Counts on Mount and After Manual Refresh ---
+
+    // --- Function to Fetch Counts from API (GET /api/developers) ---
+    const fetchCounts = useCallback(async () => {
+        setIsLoading(true); // Start loading
+        setError(null);    // Clear previous error
+        try {
+            // Use the new centralized fetcher
+            const allDevelopers = await authenticatedFetch(API_BASE_URL);
+            
+            if (!Array.isArray(allDevelopers)) {
+                throw new Error("API did not return a list of developers.");
+            }
+
+            // Calculates counts based on the Mongoose discriminator key ('developer_type')
+            const updatedTypes = DEVELOPER_TYPES_CONFIG.map(typeConfig => {
+                const count = allDevelopers.filter(dev => dev.developer_type === typeConfig.type).length;
+                return { ...typeConfig, count: count };
+            });
+            setDeveloperTypes(updatedTypes);
+            
+        } catch (err) {
+            setError(err.message || "Failed to load developer counts.");
+        } finally {
+            setIsLoading(false); // Stop loading
+        }
+    }, [authenticatedFetch]); // Dependency on authenticatedFetch
+
+    // --- Fetch Counts on Mount and After Refresh ---
     useEffect(() => {
         fetchCounts();
-    }, [fetchCounts, refreshKey]); // RefreshKey ensures counts update after a successful POST
+    }, [fetchCounts, refreshKey]);
 
     // Determine active type from URL and find config
     const pathSegment = location.pathname.split('/').filter(Boolean).pop();
     const currentConfig = developerTypes.find(type => type.path === pathSegment) || developerTypes[0];
 
-    // --- Handle Successful Form Submission ---
+    // --- Handles Form Submission Success ---
     const handleFormSubmitSuccess = () => {
-        setIsModalOpen(false); // Close modal
-        triggerRefresh(); // Trigger list and count re-fetch
+        setIsModalOpen(false);
+        triggerRefresh(); // Triggers child list refresh
+        // fetchCounts() is called in useEffect when refreshKey changes
     };
 
-    // Determine which Modal Component to render based on the active tab
     const CurrentModalComponent = currentConfig.modal;
 
     return (
@@ -85,12 +122,8 @@ const DevelopersMasterPage = () => {
                             <UsersIcon className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 font-sans tracking-tight">
-                                Developers Management
-                            </h1>
-                            <p className="text-sm text-gray-500 font-sans mt-1">
-                                Manage development partners across specialized segments.
-                            </p>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 font-sans tracking-tight">Developers Management</h1>
+                            <p className="text-sm text-gray-500 font-sans mt-1">Manage development partners across specialized segments.</p>
                         </div>
                     </div>
 
@@ -98,7 +131,8 @@ const DevelopersMasterPage = () => {
                     <div className="flex-shrink-0 w-full sm:w-auto">
                         <button
                             onClick={() => setIsModalOpen(true)}
-                            className="flex items-center justify-center w-full sm:w-auto bg-indigo-600 text-white font-bold py-2.5 px-5 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                            className="flex items-center justify-center w-full sm:w-auto bg-indigo-600 text-white font-bold py-2.5 px-5 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+                            disabled={isLoading} // Disable while loading
                         >
                             <Plus size={18} className="mr-2" /> {currentConfig.addButton}
                         </button>
@@ -106,33 +140,46 @@ const DevelopersMasterPage = () => {
                 </div>
             </header>
 
+            {/* ERROR AND LOADING FEEDBACK */}
+            {error && (
+                <div className="flex items-center p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg" role="alert">
+                    <AlertTriangle size={20} className="mr-2 flex-shrink-0" />
+                    <p className="font-medium">Error: {error}</p>
+                </div>
+            )}
+            
             {/* 2. Tab Navigation Area */}
             <div className="bg-white p-2 rounded-lg shadow border border-gray-200">
                 <nav className="flex flex-wrap -mb-px">
-                    {developerTypes.map((type) => (
-                        <Link
-                            key={type.path}
-                            to={type.path}
-                            className={`
-                                flex items-center py-3 px-3 sm:px-4 text-sm sm:text-base font-semibold border-b-2 transition-colors duration-200 whitespace-nowrap mr-1 mb-1 sm:mr-2 sm:mb-0 rounded-t-md group
-                                ${pathSegment === type.path
-                                    ? 'border-indigo-500 text-indigo-600 bg-indigo-50' 
-                                    : 'border-transparent text-gray-500 hover:text-indigo-600 hover:border-gray-300 hover:bg-gray-50'
-                                }
-                            `}
-                        >
-                            {type.label}
-                            {/* Display count badge */}
-                            <span className={`ml-2 text-xs font-semibold px-2 py-0.5 rounded-full ${pathSegment === type.path ? 'bg-indigo-200 text-indigo-800' : 'bg-gray-200 text-gray-700'}`}>
-                                {type.count}
-                            </span>
-                        </Link>
-                    ))}
+                    {developerTypes.map((type) => {
+                         const Icon = type.icon || Briefcase;
+                         const isActive = pathSegment === type.path;
+                         return (
+                            <Link
+                                key={type.path}
+                                to={type.path}
+                                className={`
+                                    flex items-center py-3 px-3 sm:px-4 text-sm sm:text-base font-semibold border-b-2 transition-colors duration-200 whitespace-nowrap mr-1 mb-1 sm:mr-2 sm:mb-0 rounded-t-md group
+                                    ${isActive
+                                        ? 'border-indigo-500 text-indigo-600 bg-indigo-50' 
+                                        : 'border-transparent text-gray-500 hover:text-indigo-600 hover:border-gray-300 hover:bg-gray-50'
+                                    }
+                                `}
+                            >
+                                <Icon size={18} className="mr-2" />
+                                {type.label}
+                                <span className={`ml-2 text-xs font-semibold px-2 py-0.5 rounded-full ${isActive ? 'bg-indigo-200 text-indigo-800' : 'bg-gray-200 text-gray-700'}`}>
+                                    {isLoading ? <Loader2 size={12} className="animate-spin" /> : type.count}
+                                </span>
+                            </Link>
+                         )
+                    })}
                 </nav>
             </div>
             
-            {/* 3. Dynamic Content Area (Pass context) */}
-            <Outlet context={{ refreshKey: refreshKey, triggerRefresh: triggerRefresh }} />
+            {/* 3. Dynamic Content Area (Pass context for state sharing) */}
+            {/* Pass the loading state to children so they can show skeleton loaders */}
+            <Outlet context={{ refreshKey, triggerRefresh, fetchCounts, authenticatedFetch, masterIsLoading: isLoading }} />
             
             {/* 4. DYNAMIC MODAL RENDER */}
             {CurrentModalComponent && (
@@ -140,6 +187,9 @@ const DevelopersMasterPage = () => {
                     isOpen={isModalOpen}
                     onClose={() => setIsModalOpen(false)}
                     onSubmitSuccess={handleFormSubmitSuccess}
+                    // Pass the Mongoose discriminator type and the fetcher helper to the modal
+                    discriminatorType={currentConfig.type} 
+                    authenticatedFetch={authenticatedFetch} // Pass the API helper for form submission
                 />
             )}
         </div>

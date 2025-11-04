@@ -152,10 +152,10 @@ const EditCorporateDeveloperPage = () => {
                                 <FormInput id="name" label="Company Name *" type="text" onChange={handleInputChange} required value={formData.name} isSubmitting={isSubmitting} />
                                 <FormInput id="grade" label="Grade *" type="select" onChange={handleInputChange} required value={formData.grade} isSubmitting={isSubmitting}>
                                     <option value="">Select Grade</option>
-                                    <option value="A+">A+</option>
-                                    <option value="A">A</option>
-                                    <option value="B">B</option>
-                                    <option value="C">C</option>
+                                     <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                <option value="Grade C">Grade C</option>
+                                <option value="Grade D">Grade D</option>
                                 </FormInput>
                                 <FormInput id="common_contact" label="Primary Contact No. *" type="tel" onChange={handleInputChange} required value={formData.common_contact} isSubmitting={isSubmitting} />
                                 <FormInput id="email_id" label="Email ID *" type="email" onChange={handleInputChange} required value={formData.email_id} isSubmitting={isSubmitting} />

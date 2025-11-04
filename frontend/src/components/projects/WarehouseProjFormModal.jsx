@@ -1,32 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Warehouse, Loader2 } from 'lucide-react';
 
-// --- Reusable FormInput ---
+// --- Reusable FormInput (Unchanged for brevity) ---
 const FormInput = ({ id, label, type = 'text', required = false, children, value, onChange, placeholder, disabled, ...props }) => (
-    <div className="space-y-1">
-        <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
-        {type === 'select' ? (
-            <select id={id} name={id} onChange={onChange} required={required} value={value} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white disabled:bg-gray-100" {...props}>{children}</select>
-        ) : type === 'textarea' ? (
-            <textarea id={id} name={id} rows="3" onChange={onChange} required={required} value={value} placeholder={placeholder} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white" {...props} />
-        ) : (
-            <input id={id} name={id} type={type} onChange={onChange} required={required} value={value} placeholder={placeholder} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white disabled:bg-gray-100" {...props} />
-        )}
-    </div>
+    <div className="space-y-1">
+        <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}{required && <span className="text-red-500 ml-1">*</span>}</label>
+        {type === 'select' ? (
+            <select id={id} name={id} onChange={onChange} required={required} value={value} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white disabled:bg-gray-100" {...props}>{children}</select>
+        ) : type === 'textarea' ? (
+            <textarea id={id} name={id} rows="3" onChange={onChange} required={required} value={value} placeholder={placeholder} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white" {...props} />
+        ) : (
+            <input id={id} name={id} type={type} onChange={onChange} required={required} value={value} placeholder={placeholder} disabled={disabled} className="mt-1 block w-full p-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 transition bg-white disabled:bg-gray-100" {...props} />
+        )}
+    </div>
 );
 
 const API_BASE_URL = 'http://localhost:5000/api/projects';
 
-const WarehouseProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminatorType }) => {
+// CRITICAL FIX: The default type is set here, but the function below uses the prop value.
+const WarehouseProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminatorType = 'ProjectWarehouse' }) => {
+    
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState(null);
 
-    const [formData, setFormData] = useState({ 
-        project_type: discriminatorType, // e.g., 'ProjectWarehouse'
-        project_name: '', // Use 'project_name' to match base schema
+    // Initial state structure
+    const initialFormData = {
+        // CRITICAL FIX #1: Renamed 'type' to 'project_type' to match Mongoose schema
+        project_type: discriminatorType, 
+        name: '', // CRITICAL: Base schema required field (synced from warehouse_name)
+        
+        // Base Project fields
         grade: '', 
         developer_owner: '', 
-        status: 'Active',
+        status: '',
         contact_no: '',
         alternate_no: '',
         email: '',
@@ -34,46 +40,62 @@ const WarehouseProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminato
         location: '',
         google_location: '',
         landmarks: '',
-        // Common rental fields
-        rent_per_sqft: '',
-        cam_per_sqft: '',
+        rent_per_sqft: 0,
+        cam_per_sqft: 0,
         amenities: '',
         remark: '',
-        // Specific fields
-        warehouse_name: '',
-        no_of_warehouses: '',
-        warehouse_size_sqft: '',
-    });
+        
+        // UI/Discriminator specific fields
+        warehouse_name: '', // UI field for the project name (maps to 'name')
+        no_of_warehouses: 0,
+        warehouse_size_sqft: 0, 
+        // Assumed mapping fields (included for comprehensive state)
+        no_of_floors: 0, 
+        floor_plate_size: 0,
+    };
+    
+    const [formData, setFormData] = useState(initialFormData);
+
+    // Reset state on close
+    useEffect(() => {
+        if (!isOpen) {
+            // Re-initialize state to the clean initial form data
+            setFormData(initialFormData); 
+            setError(null);
+        }
+    }, [isOpen]);
 
     if (!isOpen) return null;
 
     const handleInputChange = (e) => { 
         const { id, value, type } = e.target;
-        // Map UI fields to backend schema
-        if (id === 'warehouse_name') {
-            setFormData((prevData) => ({ 
-                ...prevData,
-                warehouse_name: value,
-                project_name: value // Sync with base project_name
-            }));
-        } else if (id === 'no_of_warehouses') {
-            setFormData((prevData) => ({
-                ...prevData,
-                no_of_warehouses: value,
-                no_of_floors: type === 'number' ? Number(value) : value // Map to base schema
-            }));
-        } else if (id === 'warehouse_size_sqft') {
-            setFormData((prevData) => ({
-                ...prevData,
-                warehouse_size_sqft: value,
-                floor_plate_size: value // Map to base schema
-            }));
-        } else {
-            setFormData((prevData) => ({ 
-                ...prevData, 
-                [id]: type === 'number' ? Number(value) : value 
-            }));
-        }
+        setError(null);
+
+        const val = type === 'number' ? Number(value) : value;
+
+        setFormData((prevData) => {
+            let newData = { ...prevData, [id]: val };
+
+            // CRITICAL FIX: Sync UI field 'warehouse_name' to the required base schema field 'name'
+            if (id === 'warehouse_name') {
+                newData.name = val; 
+            }
+            
+            // Mappings for assumed base schema fields
+            if (id === 'warehouse_size_sqft') {
+                 newData.floor_plate_size = val; 
+            } 
+            if (id === 'no_of_warehouses') {
+                 newData.no_of_floors = val; 
+            }
+
+            // CRITICAL FIX: Ensure status selector sets empty string when option is unselected
+            if (id === 'status' && value === '') {
+                 newData.status = '';
+            }
+
+            return newData;
+        });
     };
 
     const handleSubmit = async (e) => {
@@ -81,30 +103,47 @@ const WarehouseProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminato
         setIsSubmitting(true);
         setError(null);
 
-        // Validation
-        const requiredFields = ['warehouse_name', 'grade', 'developer_owner', 'status', 'contact_no', 'email', 'city', 'location', 'rent_per_sqft', 'cam_per_sqft'];
-        const isValid = requiredFields.every(field => formData[field] !== '' && formData[field] !== null && formData[field] !== undefined);
+        // Final client-side check for the required 'name' field
+        if (!formData.name.trim()) {
+            setError('Project Name is required.');
+            setIsSubmitting(false);
+            return;
+        }
         
-        if (!isValid) {
-             setError('Please fill out all required fields.');
-             setIsSubmitting(false);
-             return;
+        // Validation for other required fields (simplified for clarity)
+        const requiredFields = ['grade', 'developer_owner', 'status', 'contact_no', 'email', 'city', 'location', 'rent_per_sqft', 'cam_per_sqft'];
+        // Ensure status is NOT an empty string
+        if (!requiredFields.every(field => formData[field] !== '' && formData[field] !== null && formData[field] !== 0)) {
+            setError('Please fill out all required fields.');
+            setIsSubmitting(false);
+            return;
         }
 
         try {
             const token = localStorage.getItem('userToken');
+            
+            // No need for finalPayload variable since formData already contains the correct key: project_type
+            
             const response = await fetch(API_BASE_URL, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
                 },
-                body: JSON.stringify(formData)
+                body: JSON.stringify(formData) // Send formData which now has project_type
             });
 
             const result = await response.json();
-            if (!response.ok) throw new Error(result.message || 'Failed to create project.');
             
+            if (!response.ok) {
+                const validationMessage = result.errors ? 
+                    Object.values(result.errors).map(err => err.message).join('; ') : 
+                    result.message;
+
+                throw new Error(validationMessage || 'Failed to create project.');
+            }
+            
+            alert(`Warehouse Project '${result.project.name}' created successfully!`); 
             onSubmitSuccess(result.project); 
             onClose(); 
 
@@ -131,15 +170,22 @@ const WarehouseProjFormModal = ({ isOpen, onClose, onSubmitSuccess, discriminato
                         <div className="p-4 rounded-xl border border-blue-200 bg-blue-50">
                             <h3 className="text-lg font-bold text-blue-800 border-b pb-2 mb-4">Basic Information</h3>
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                                
                                 <FormInput id="warehouse_name" label="Warehouse Name" required value={formData.warehouse_name} onChange={handleInputChange} disabled={isSubmitting} />
+                                
                                 <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange} disabled={isSubmitting}>
                                     <option value="">Select Grade *</option>
-                                    <option value="Grade A+">Grade A+</option>
                                     <option value="Grade A">Grade A</option>
                                     <option value="Grade B">Grade B</option>
+                                   <option value="Grade C">Grade C</option>
+
+                                    <option value="Grade D">Grade D</option>
                                 </FormInput>
+                                
                                 <FormInput id="developer_owner" label="Developer / Owner" required value={formData.developer_owner} onChange={handleInputChange} disabled={isSubmitting} />
+                                
                                 <FormInput id="status" label="Status" type="select" required value={formData.status} onChange={handleInputChange} disabled={isSubmitting}>
+                                    <option value="">Select Status *</option>
                                     <option value="Active">Active</option>
                                     <option value="Inactive">Inactive</option>
                                     <option value="Under Construction">Under Construction</option>

@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Loader, Briefcase } from 'lucide-react'; 
+import { ArrowLeft, Loader, Briefcase, Save } from 'lucide-react'; 
 
 // API Endpoints
 const API_BASE_URL = 'http://localhost:5000/api/projects';
-const ENTITY_TYPE = 'ProjectCorporateOffice'; // Matches your backend discriminator
+const ENTITY_TYPE = 'Corporate'; // CRITICAL FIX: Use the simplified discriminator key
 
 // Safely format value from API to local state
-const safeValue = (value) => (value === undefined || value === null) ? '' : value;
+const safeValue = (value) => (value === undefined || value === null || value === 0) ? '' : value;
 
-// --- Reusable FormInput Component ---
+// --- Reusable FormInput Component (Used by this page) ---
 const FormInput = ({ id, label, type = 'text', required = false, value, onChange, readOnly, isSubmitting, rows, children, ...props }) => {
     const isSelect = type === 'select';
     const isTextarea = type === 'textarea';
@@ -38,13 +38,13 @@ const FormInput = ({ id, label, type = 'text', required = false, value, onChange
 const EditCorporateProjectPage = () => {
     const { id } = useParams(); 
     const navigate = useNavigate(); 
-    const outletContext = useOutletContext() || {};
-    const { triggerMasterRefresh: triggerRefresh } = outletContext; // Use the correct context prop
-    
     const [formData, setFormData] = useState(null); 
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState(null);
+    
+    // NOTE: Assuming outletContext contains the master page refresh function
+    const { triggerRefresh } = (useOutletContext() || {}); 
 
     // --- Fetch Existing Project Data (GET /api/projects/:id) ---
     useEffect(() => {
@@ -60,14 +60,20 @@ const EditCorporateProjectPage = () => {
 
                 const data = await response.json();
                 
+                // CRITICAL FIX #1: Verify the project type before loading
                 if (data.project_type !== ENTITY_TYPE) {
                     throw new Error(`Invalid Project Type: Expected ${ENTITY_TYPE}, received ${data.project_type}.`);
                 }
 
-                // Map project_name back to corporate_building_name for UI consistency
+                // CRITICAL FIX #2: Map incoming 'name' field to UI field 'corporate_building_name'
                 setFormData({
                     ...data,
-                    corporate_building_name: data.project_name 
+                    corporate_building_name: data.name, // Use 'name' from backend
+                    rent_per_sqft: safeValue(data.rent_per_sqft), // Use safeValue helper for number inputs
+                    cam_per_sqft: safeValue(data.cam_per_sqft),
+                    // Ensure project_type and name are present in state for submission
+                    project_type: data.project_type, 
+                    name: data.name 
                 });
 
             } catch (err) {
@@ -83,19 +89,18 @@ const EditCorporateProjectPage = () => {
     const handleInputChange = (e) => {
         const { id, value, type } = e.target;
         
-        // Special mapping for the name field
-        if (id === 'corporate_building_name') {
-            setFormData(prevData => ({
-                ...prevData,
-                corporate_building_name: value,
-                project_name: value // Sync with base project_name
-            }));
-        } else {
-            setFormData(prevData => ({ 
-                ...prevData, 
-                [id]: type === 'number' && value !== '' ? Number(value) : value
-            }));
-        }
+        setFormData(prevData => {
+            const val = type === 'number' && value !== '' ? Number(value) : value;
+            let newData = { ...prevData, [id]: val };
+
+            // CRITICAL FIX #3: Sync UI field 'corporate_building_name' to backend's required 'name' field
+            if (id === 'corporate_building_name') {
+                newData.name = val; 
+            }
+            // Add other mapping logic (e.g., if floor_plate_size is mapped to a different UI field)
+            
+            return newData;
+        });
     };
 
     // --- Handle Submission (PUT /api/projects/:id) ---
@@ -105,21 +110,25 @@ const EditCorporateProjectPage = () => {
         setIsSubmitting(true);
         setError(null);
 
-        // Validation check for required fields
-        if (!formData.corporate_building_name || !formData.grade || !formData.developer_owner || !formData.status || !formData.contact_no || !formData.email || !formData.city || !formData.location || !formData.rent_per_sqft || !formData.cam_per_sqft) {
+        // Validation check for required fields (Checking the final formData state)
+        if (!formData.name || !formData.grade || !formData.developer_owner || !formData.status || !formData.contact_no || !formData.email || !formData.city || !formData.location || !formData.rent_per_sqft || !formData.cam_per_sqft) {
             setError("Please fill all required fields (marked with *).");
             setIsSubmitting(false);
             return;
         }
 
-        // Prepare data: filter out MongoDB metadata
+        // Prepare data: filter out MongoDB metadata and unnecessary UI fields
         const dataToSend = Object.keys(formData).reduce((acc, key) => {
-            if (!key.startsWith('_') && key !== 'createdAt' && key !== 'updatedAt' && key !== 'isPending') {
-                acc[key] = formData[key];
+            // Include all necessary fields but exclude temporary/metadata fields
+            if (!key.startsWith('_') && key !== 'createdAt' && key !== 'updatedAt' && key !== 'corporate_building_name') {
+                 acc[key] = formData[key];
             }
             return acc;
         }, {});
         
+        // Ensure the Mongoose discriminator key is present in the payload (optional but safer)
+        dataToSend.project_type = ENTITY_TYPE;
+
         try {
             const token = localStorage.getItem('userToken');
             const response = await fetch(`${API_BASE_URL}/${id}`, {
@@ -130,13 +139,14 @@ const EditCorporateProjectPage = () => {
 
             const result = await response.json();
 
-            // CRITICAL: Handle 200 (Admin OK) OR 202 (Employee Pending Action)
+            // Handle 200 (Admin OK) OR 202 (Employee Pending Action)
             if (!response.ok && response.status !== 202) {
                 throw new Error(result.message || 'Failed to update project.');
             }
             
             alert(`Success: ${result.message}`);
             
+            // Trigger master page/list refresh
             if (triggerRefresh) triggerRefresh();
             
             // Navigate back to the corporate list
@@ -166,7 +176,7 @@ const EditCorporateProjectPage = () => {
                            <ArrowLeft size={16} className="mr-1" /> Back to Corporate List
                        </button>
                        <h2 className="text-2xl font-bold text-slate-800 font-sans tracking-tight">Edit Corporate Project</h2>
-                       <p className="text-sm text-gray-500">Project: {formData.project_name}</p>
+                       <p className="text-sm text-gray-500">Project: {formData.name}</p>
                        {formData.isPending && (
                             <span className="text-sm font-medium text-yellow-700 bg-yellow-100 px-2 py-0.5 rounded mt-2 inline-block">
                                 Changes pending Admin review.
@@ -188,9 +198,10 @@ const EditCorporateProjectPage = () => {
                                 <FormInput id="corporate_building_name" label="Corporate Building Name" required value={formData.corporate_building_name} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="grade" label="Grade" type="select" required value={formData.grade} onChange={handleInputChange} disabled={isSubmitting}>
                                     <option value="">Select Grade *</option>
-                                    <option value="Grade A+">Grade A+</option>
-                                    <option value="Grade A">Grade A</option>
+                                       <option value="Grade A">Grade A</option>
                                     <option value="Grade B">Grade B</option>
+                                <option value="Grade C">Grade C</option>
+                                <option value="Grade D">Grade D</option>
                                 </FormInput>
                                 <FormInput id="developer_owner" label="Developer / Owner" required value={formData.developer_owner} onChange={handleInputChange} disabled={isSubmitting} />
                                 <FormInput id="status" label="Status" type="select" required value={formData.status} onChange={handleInputChange} disabled={isSubmitting}>
@@ -203,7 +214,7 @@ const EditCorporateProjectPage = () => {
 
                         {/* 2. CONTACT INFORMATION */}
                         <div className="p-5 rounded-xl border border-green-200 bg-green-50/70">
-                             <h3 className="text-lg font-bold text-green-700 mb-4">Contact Information</h3>
+                            <h3 className="text-lg font-bold text-green-700 mb-4">Contact Information</h3>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <FormInput id="contact_no" label="Contact No. *" type="tel" onChange={handleInputChange} required value={formData.contact_no} isSubmitting={isSubmitting} />
                                 <FormInput id="alternate_no" label="Alternate No." type="tel" onChange={handleInputChange} value={formData.alternate_no} isSubmitting={isSubmitting} />
@@ -223,7 +234,7 @@ const EditCorporateProjectPage = () => {
                         </div>
                         
                         {/* 4. CORPORATE BUILDING DETAILS (Rents, Floors, Specs) */}
-                         <div className="p-5 rounded-xl border border-red-200 bg-red-50">
+                        <div className="p-5 rounded-xl border border-red-200 bg-red-50">
                             <h3 className="text-lg font-bold text-red-800 border-b pb-2 mb-4">Corporate Building Details</h3>
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                                 <FormInput id="no_of_floors" label="No. of Floors" type="number" onChange={handleInputChange} value={formData.no_of_floors} isSubmitting={isSubmitting} />
@@ -235,7 +246,7 @@ const EditCorporateProjectPage = () => {
                                 <FormInput id="amenities" label="Amenities" type="textarea" rows={2} onChange={handleInputChange} value={formData.amenities} isSubmitting={isSubmitting} />
                                 <FormInput id="remark" label="Remark" type="textarea" rows={3} onChange={handleInputChange} value={formData.remark} isSubmitting={isSubmitting} />
                             </div>
-                         </div>
+                        </div>
                     </div>
                     
                     {/* Action Buttons Footer */}

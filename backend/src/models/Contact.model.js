@@ -20,7 +20,7 @@ const baseContactSchema = new mongoose.Schema({
 
     // --- Location Details (Nested object) ---
     location_details: {
-        city: { type: String, trim: true, required: true }, // Made required as per standard forms
+        city: { type: String, trim: true, required: true }, // * Required
         location: { type: String, trim: true }, 
     },
     
@@ -31,20 +31,19 @@ const baseContactSchema = new mongoose.Schema({
         enum: ['Client', 'Developer', 'Individual Owner', 'Broker', 'Other'],
     },
     
-    // --- RBAC & Workflow Audit Fields (Automatically Handled by Service) ---
+    // --- RBAC & Workflow Audit Fields ---
     created_by: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true, // Must be set by the service/middleware
+        required: true,
     },
     owner_boss_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        default: null, // Used for routing approval requests
+        default: null,
     },
     is_pending: { type: Boolean, default: false }, // True if pending Admin/Boss approval
     
-    // NEW: Field to track the user who last modified the document
     last_updated_by: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
@@ -52,8 +51,8 @@ const baseContactSchema = new mongoose.Schema({
     },
 
 }, {
-    timestamps: true, // Adds createdAt and updatedAt timestamps
-    discriminatorKey: 'type', // The key Mongoose uses to identify the specific schema
+    timestamps: true,
+    discriminatorKey: 'type',
 });
 
 // The Base Model (The single 'contacts' Collection)
@@ -66,46 +65,46 @@ export const Contact = mongoose.model('Contact', baseContactSchema);
 // 1. Client Contact
 Contact.discriminator('Client', new mongoose.Schema({
     company_name: { type: String, required: true, trim: true }, 
-    industry: { type: String, required: true, trim: true },      
+    industry: { type: String, required: true, trim: true }, 
 }));
 
-// 2. Developer Contact
+// 2. Developer Contact (Improved with 4 unique fields)
 Contact.discriminator('Developer', new mongoose.Schema({
-    developer_name: { type: String, required: true, trim: true }, 
     developer_type: { 
         type: String, 
         required: true, 
         trim: true,
         enum: ['Corporate', 'Coworking', 'Warehouse', 'Mall']
     }, 
+    developer_rating: { type: String, trim: true, enum: ['A+', 'A', 'B', 'C'] }, // Added field
+    projects_completed: { type: Number, default: 0, min: 0 }, // Added field
+    specialty_area: { type: String, trim: true }, // Added field
 }));
 
-// 3. Individual Owner Contact
+// 3. Individual Owner Contact (Simplified)
 Contact.discriminator('Individual Owner', new mongoose.Schema({
-    individual_owner_name: { type: String, required: true, trim: true }, 
-    owner_type: { type: String, required: true, trim: true },            
-    owner_dept_designation: { type: String, required: true, trim: true }, 
+    owner_type: { type: String, required: true, trim: true }, 
+    // Uses base fields: first_name, last_name, designation, department
 }));
 
-// 4. Broker Contact
+// 4. Broker Contact (Remark made optional, broker_name removed)
 Contact.discriminator('Broker', new mongoose.Schema({
-    broker_name: { type: String, required: true, trim: true }, 
     broker_type: { type: String, required: true, trim: true }, 
     
-    // Property Specialization (Boolean fields must be set in form)
+    // Property Specialization
     corporate_office: { type: Boolean, required: true, default: false }, 
-    retail: { type: Boolean, required: true, default: false },           
-    warehouse: { type: Boolean, required: true, default: false },        
-    land: { type: Boolean, required: true, default: false },             
-
+    retail: { type: Boolean, required: true, default: false }, 
+    warehouse: { type: Boolean, required: true, default: false }, 
+    land: { type: Boolean, required: true, default: false }, 
+    
     location_covered: { type: String, required: true, trim: true }, 
-    remark: { type: String, required: true, trim: true },           
+    remark: { type: String, trim: true }, // Now OPTIONAL
 }));
 
-// 5. Other Contact
+// 5. Other Contact (Retaining structure, but ensures required fields are met)
 Contact.discriminator('Other', new mongoose.Schema({
     company_or_name: { type: String, required: true, trim: true }, 
-    industry: { type: String, required: true, trim: true },      
-    requirements: { type: String, required: true, trim: true },    
-    remark: { type: String, required: true, trim: true },            
+    industry: { type: String, required: true, trim: true }, 
+    requirements: { type: String, required: true, trim: true }, 
+    remark: { type: String, required: true, trim: true }, 
 }));

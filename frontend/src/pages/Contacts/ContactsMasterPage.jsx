@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Plus, Users as UsersIcon, Building, User, Briefcase, Users2 } from 'lucide-react'; 
 
 // --- IMPORT MODALS ---
@@ -13,13 +13,16 @@ import OtherContactFormModal from '../../components/contacts/OtherContactFormMod
 const API_BASE_URL = 'http://localhost:5000/api/contacts';
 
 // Configuration with icons
-// FIX: Ensure 'label' matches the exact string used in the backend 'type' field
+// CRITICAL FIX: Ensure 'label' matches the exact string used in the backend 'type' field
+// CRITICAL FIX: Ensure 'path' is URL-safe and consistent for routing
 const CONTACT_TYPES_CONFIG = [
     { label: "Client", path: "client", addButton: "Add Client", icon: UsersIcon, count: 0, modal: ClientContactFormModal },
     { label: "Developer", path: "developer", addButton: "Add Developer", icon: Building, count: 0, modal: DeveloperContactFormModal },
-    { label: "Individual Owner", path: "individual-owner", addButton: "Add Owner", icon: User, count: 0, modal: IndividualOwnerContactFormModal }, // FIX: Use "Individual Owner" to match Mongoose enum string
+    // FIX: Use "Individual Owner" as the label to match Mongoose enum string
+    { label: "Individual Owner", path: "individual-owner", addButton: "Add Owner", icon: User, count: 0, modal: IndividualOwnerContactFormModal }, 
     { label: "Broker", path: "broker", addButton: "Add Broker", icon: Briefcase, count: 0, modal: BrokerContactFormModal },
-    { label: "Other", path: "others", addButton: "Add Others", icon: Users2, count: 0, modal: OtherContactFormModal }, // Match backend 'Other'
+    // FIX: Use "Other" as the label to match Mongoose enum string
+    { label: "Other", path: "others", addButton: "Add Others", icon: Users2, count: 0, modal: OtherContactFormModal }, 
 ];
 
 const ContactsMasterPage = () => {
@@ -29,11 +32,12 @@ const ContactsMasterPage = () => {
     const location = useLocation();
     const [refreshKey, setRefreshKey] = useState(0); // State to trigger refresh
 
-    // --- Function to Fetch Counts ---
+    // --- Function to Fetch Counts (Fetches ALL, filters locally) ---
     const fetchCounts = useCallback(async () => {
         try {
             const token = localStorage.getItem('userToken');
             if (!token) {
+                 // In a real app, redirect to login
                  return; 
             }
 
@@ -53,7 +57,7 @@ const ContactsMasterPage = () => {
 
             // Update counts in state
             const updatedTypes = CONTACT_TYPES_CONFIG.map(typeConfig => {
-                 // FIX: Check for contact.type (the Mongoose discriminator key)
+                 // CRITICAL: Check contact.type (the Mongoose discriminator key) against config.label
                  const count = allContacts.filter(contact =>
                      contact && contact.type && 
                      contact.type === typeConfig.label 
@@ -75,14 +79,16 @@ const ContactsMasterPage = () => {
     }, [fetchCounts, refreshKey]); 
 
 
-    // Determine active type
+    // Determine active type from URL
     const pathSegments = location.pathname.split('/').filter(Boolean);
     const contactsIndex = pathSegments.indexOf('contacts');
-    // Default to 'client' if no specific type is in the URL (using path name)
-    const activeType = pathSegments.length > contactsIndex + 1 ? pathSegments[contactsIndex + 1] : CONTACT_TYPES_CONFIG[0].path;
+    // Default to the first type if no specific type is in the URL
+    const defaultTypePath = CONTACT_TYPES_CONFIG[0].path;
+    const activeType = pathSegments.length > contactsIndex + 1 ? pathSegments[contactsIndex + 1] : defaultTypePath;
 
 
     // Find config for the active tab
+    // Use find() for reliability, default to the first config if not found
     const currentConfig = contactTypes.find(type => type.path === activeType) || contactTypes[0];
 
     // Get the correct Modal component
@@ -92,14 +98,16 @@ const ContactsMasterPage = () => {
     // --- Handle Successful Form Submission ---
     const handleFormSubmitSuccess = (newContactData) => {
         setIsModalOpen(false); // Close modal
-        setRefreshKey(prevKey => prevKey + 1); // Trigger Refresh for counts and child list
+        setRefreshKey(prevKey => prevKey + 1); // Trigger Refresh for child list
+        fetchCounts(); // Explicitly trigger count refresh after submit
     };
 
     return (
         <div className="p-4 md:p-6 space-y-6 bg-gray-50 min-h-screen">
 
-            {/* 1. Master Header */}
+            {/* 1. Master Header (Remains unchanged for styling) */}
             <header className="pb-4 mb-4">
+                 {/* ... (Header content unchanged) ... */}
                 <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                     <div className="flex items-center gap-3">
                         <div className="p-2 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg shadow-md">
@@ -148,7 +156,7 @@ const ContactsMasterPage = () => {
                                 `}
                             >
                                 <IconComponent size={18} className={`mr-2 ${isActive ? 'text-indigo-500' : 'text-gray-400 group-hover:text-gray-500'}`} />
-                                {/* Display Label - FIX: Handle "Individual Owner" presentation */}
+                                {/* Display Label */}
                                 {type.label}
                                 {/* Display count badge */}
                                 <span className={`ml-2 text-xs font-semibold px-2 py-0.5 rounded-full ${isActive ? 'bg-indigo-200 text-indigo-800' : 'bg-gray-200 text-gray-700 group-hover:bg-gray-300'}`}>
@@ -162,7 +170,7 @@ const ContactsMasterPage = () => {
 
             {/* 3. Dynamic Content Area - Renders the specific contact list page */}
             <div className="mt-6">
-                {/* Pass refreshKey down */}
+                {/* Pass refreshKey and fetchCounts down to force child components (like ClientContactsPage) to refresh their data */}
                 <Outlet context={{ refreshKey: refreshKey, fetchCounts: fetchCounts }} />
             </div>
 

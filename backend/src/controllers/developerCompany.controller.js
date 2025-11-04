@@ -1,26 +1,28 @@
 import * as developerCompanyService from '../services/developerCompany.service.js';
-//import { CustomError } from '../utils/CustomError.js'; // Assuming a custom error class for 404/403
 
-// @desc      CREATE a Developer Company (All 4 Types: Corporate, Coworking, Warehouse, Mall)
-// @route     POST /api/developer-companies
+// @desc      CREATE a Developer Company (All 4 Types)
+// @route     POST /api/developers
 export const createDeveloperCompany = async (req, res, next) => {
     try {
-        // The service layer handles validation and database insertion.
         const newDeveloper = await developerCompanyService.createDeveloperCompany(req.body, req.user);
         res.status(201).json({
             message: `Developer Company (${newDeveloper.developer_type}) created successfully.`,
             developer: newDeveloper
         });
     } catch (error) {
-        next(error); // Pass errors to the Express error handler
+        // Handle specific service errors (400/409)
+        if (error.status) {
+            return res.status(error.status).json({ message: error.message });
+        }
+        next(error); 
     }
 };
 
-// @desc      GET All Developer Companies (Filtered by RBAC & optional ?type=)
-// @route     GET /api/developer-companies
+// @desc      GET All Developer Companies (Filtered by RBAC & optional ?type=)
+// @route     GET /api/developers
 export const getDeveloperCompanies = async (req, res, next) => {
     try {
-        const developerType = req.query.type; // e.g., ?type=Corporate
+        const developerType = req.query.type; 
         const developers = await developerCompanyService.getAllDeveloperCompanies(req.user, developerType);
         res.status(200).json(developers);
     } catch (error) {
@@ -28,64 +30,69 @@ export const getDeveloperCompanies = async (req, res, next) => {
     }
 };
 
-// @desc      GET Single Developer Company
-// @route     GET /api/developer-companies/:id
+// @desc      GET Single Developer Company
+// @route     GET /api/developers/:id
 export const getDeveloperCompany = async (req, res, next) => {
     try {
         const developer = await developerCompanyService.getDeveloperCompanyById(req.params.id, req.user);
         res.status(200).json(developer);
     } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({ message: error.message });
+        }
         next(error);
     }
 };
 
-// @desc      UPDATE a Developer Company
-// @route     PUT /api/developer-companies/:id
+// @desc      UPDATE a Developer Company
+// @route     PUT /api/developers/:id
 export const updateDeveloperCompany = async (req, res, next) => {
     try {
         const result = await developerCompanyService.updateDeveloperCompany(req.params.id, req.body, req.user);
         
-        // Differentiate response based on user role/workflow status
-        if (result.is_pending) {
-            // Employee submitted an update request (202 Accepted)
-            res.status(202).json({
-                message: result.message,
-                pendingAction: result.pending_action // Assuming the service returns this field
+        // Check if the service returned a Pending Action object (employee submission)
+        if (result.isPending) {
+             res.status(202).json({
+                message: `Update request submitted for Developer ID: ${req.params.id}. Awaiting approval.`,
+                isPending: result.isPending,
+                pendingAction: result.pendingAction
             });
         } else {
-            // Admin updated directly (200 OK)
-            res.status(200).json({
+             // Admin updated directly (returns the updated object)
+             res.status(200).json({
                 message: `Developer Company updated successfully.`,
                 developer: result
             });
         }
     } catch (error) {
-        if (error.message.includes('Permission denied')) {
-            // For explicit permission errors, send 403 Forbidden
-            return res.status(403).json({ message: error.message });
+        // Handle 403 Forbidden or 400 Bad Request returned from service
+        if (error.status) {
+            return res.status(error.status).json({ message: error.message });
         }
         next(error);
     }
 };
 
-// @desc      DELETE a Developer Company
-// @route     DELETE /api/developer-companies/:id
+// @desc      DELETE a Developer Company
+// @route     DELETE /api/developers/:id
 export const deleteDeveloperCompany = async (req, res, next) => {
     try {
         const result = await developerCompanyService.deleteDeveloperCompany(req.params.id, req.user);
 
-        // Differentiate response based on user role/workflow status
-        if (result.is_pending) {
-            // Employee submitted a deletion request (202 Accepted)
-            res.status(202).json(result);
+        // Check if the service returned a Pending Action object (employee submission)
+        if (result.isPending) {
+            res.status(202).json({
+                message: `Deletion request submitted for Developer ID: ${req.params.id}. Awaiting approval.`,
+                isPending: result.isPending,
+                pendingAction: result.pendingAction
+            });
         } else {
-            // Admin deleted directly (200 OK)
+            // Admin deleted directly (returns success message object)
             res.status(200).json(result);
         }
     } catch (error) {
-        if (error.message.includes('Permission denied')) {
-            // For explicit permission errors, send 403 Forbidden
-            return res.status(403).json({ message: error.message });
+        if (error.status) {
+            return res.status(error.status).json({ message: error.message });
         }
         next(error);
     }
